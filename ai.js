@@ -2,7 +2,9 @@
 // shortcut: la key vive en este dispositivo; si la app la usan otras personas, mover estas llamadas a un servidor.
 const SDK = 'https://esm.sh/@anthropic-ai/sdk@1.8.0';
 const MODEL = 'claude-opus-5-5';
-const GEMINI_MODEL = 'gemini-3.8-flash'; // estable, gratuito y con entrada de imagen (noviembre 2026)
+// Probado con una clave gratuita (nov. 2026): 3.5-flash-lite responde en ~1 s; 3.6-flash en ~18 s; 3.8-flash se cuelga.
+const GEMINI_MODELOS = ['gemini-3.5-flash-lite', 'gemini-3.6-flash'];
+const GEMINI_ESPERA = 45000; // ms; Safari corta la conexión hacia los 60 s con «Load failed»
 
 // Las claves de Claude empiezan por «sk-ant-»; cualquier otra se trata como de Gemini (Google usa «AIza…» y también «AQ…»).
 export const proveedor = (key = localStorage.getItem('ronis-key') || '') => (key.startsWith('sk-ant-') ? 'claude' : key ? 'gemini' : null);
@@ -37,19 +39,29 @@ async function pedirGemini(content, schema, key) {
   const parts = content.map((b) => (b.type === 'image'
     ? { inline_data: { mime_type: b.source.media_type, data: b.source.data } }
     : { text: b.text }));
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts }],
-      generationConfig: { responseMimeType: 'application/json', responseSchema: aGemini(schema) },
-    }),
+  const body = JSON.stringify({
+    contents: [{ role: 'user', parts }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: aGemini(schema) },
   });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw Object.assign(new Error(j.error?.message || `Error ${r.status}`), { status: r.status });
-  const texto = j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('');
-  if (!texto) throw new Error('Gemini no ha devuelto respuesta. Prueba con otra foto.');
-  return JSON.parse(texto);
+  let ultimo;
+  for (const modelo of GEMINI_MODELOS) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body,
+        signal: AbortSignal.timeout(GEMINI_ESPERA),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) throw Object.assign(new Error(j.error?.message || `Error ${r.status}`), { status: r.status });
+      const texto = j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('');
+      if (!texto) throw new Error('Gemini no ha devuelto respuesta. Prueba con otra foto.');
+      return JSON.parse(texto);
+    } catch (e) {
+      ultimo = e;
+      // Con la clave mal o sin cuota no sirve probar otro modelo; con caídas, cortes o esperas largas, sí.
+      if ([400, 401, 403, 429].includes(e.status)) throw e;
+    }
+  }
+  throw ultimo;
 }
 
 async function pedir(content, schema) {
@@ -110,5 +122,7 @@ export function mensajeError(e) {
     ? 'Has llegado al límite gratuito de Gemini. Espera un poco o prueba mañana.'
     : 'Demasiadas peticiones seguidas. Espera un momento.';
   if (e?.status >= 500) return 'El servicio de IA está saturado. Prueba en un rato.';
+  if (e?.name === 'TimeoutError') return 'La IA está tardando demasiado. Prueba otra vez en un momento.';
+  if (e instanceof TypeError) return 'No se pudo conectar con la IA. Prueba otra vez en un momento.'; // «Load failed» de Safari
   return e?.message || 'Algo ha fallado.';
 }
