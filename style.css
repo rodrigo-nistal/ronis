@@ -65,6 +65,18 @@ h1 { font-size: 40px; font-weight: 800; letter-spacing: -.02em; margin: 0; line-
   content: ""; position: absolute; inset: 10% -10% 0; z-index: -1; border-radius: 50%;
   background: radial-gradient(circle, rgb(255 255 255 / .16), transparent 70%);
 }
+/* Ronis explota con 3 toques rápidos y reaparece */
+.mascota-hoy.explota .mascota { opacity: 0; animation: explotar .4s ease-in; }
+@keyframes explotar { 0% { opacity: 1; transform: scale(1); } 40% { opacity: 1; transform: scale(1.45) rotate(-8deg); filter: brightness(2); } 100% { opacity: 0; transform: scale(.1); } }
+.mascota-hoy .boom { position: absolute; left: 50%; top: 45%; font-size: 72px; line-height: 1; transform: translate(-50%, -50%); opacity: 0; pointer-events: none; animation: boom .7s ease-out; }
+@keyframes boom { 0% { opacity: 1; transform: translate(-50%, -50%) scale(.2); } 50% { opacity: 1; transform: translate(-50%, -50%) scale(1.6); } 100% { opacity: 0; transform: translate(-50%, -50%) scale(2); } }
+.mascota-hoy .trozo {
+  position: absolute; left: 50%; top: 45%; width: 9px; height: 9px; margin: -4.5px; border-radius: 2px; background: var(--c);
+  border: 1px solid #000; opacity: 0; pointer-events: none; animation: trozo .9s cubic-bezier(.2, .8, .3, 1);
+}
+@keyframes trozo { 0% { opacity: 1; transform: rotate(var(--a)) translateY(0); } 100% { opacity: 0; transform: rotate(var(--a)) translateY(calc(-1 * var(--d))) rotate(540deg); } }
+.mascota-hoy.reaparece .mascota { animation: reaparecer .7s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes reaparecer { from { opacity: 0; transform: scale(0) translateY(30%); } }
 .resumen { text-align: center; color: #ddd; margin: 10px 0 20px; font-variant-numeric: tabular-nums; }
 
 /* Tarjetas */

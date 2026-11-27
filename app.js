@@ -60,7 +60,36 @@ const FRASES = {
   producto: ['Mirando el producto…', 'Estimando calorías…', 'Calculando macros…'],
   receta: ['Abriendo la nevera…', 'Cuadrando las calorías…', 'Probando combinaciones…', 'Afinando la receta…'],
   mascota: ['¡Bebe agua! 💧', 'La proteína es tu amiga 💪', 'Corbata lista, nevera llena 👔', '¿Has registrado la merienda?', 'Hoy toca algo rico 🍳'],
+  insultos: ['melón', 'merluzo', 'cenutrio', 'zoquete', 'mendrugo', 'berzotas', 'papanatas', 'pazguato', 'zopenco', 'tontolaba',
+    'botarate', 'mamarracho', 'cabeza de chorlito', 'cara de acelga', 'pedazo de atún', 'lechuguino', 'zampabollos', 'gañán'],
 };
+const alAzar = (lista) => lista[Math.floor(Math.random() * lista.length)];
+
+// El Ronis de «Hoy» se enfada al tocarlo; con 3 toques rápidos explota y a los 5 s vuelve.
+let toquesRonis = [], ronisExplotado = false;
+function tocarRonis(boton) {
+  if (ronisExplotado) return;
+  const ahora = Date.now();
+  toquesRonis = [...toquesRonis.filter((t) => ahora - t < 1200), ahora];
+  if (toquesRonis.length >= 3) return explotarRonis(boton);
+  estadoMascota('salta');
+  toast(`No me toques, ${alAzar(FRASES.insultos)} 😾`);
+}
+function explotarRonis(boton) {
+  ronisExplotado = true;
+  toquesRonis = [];
+  const colores = ['#fff', '#26262a', '#e8141b', '#9b8b5f'];
+  boton.insertAdjacentHTML('beforeend', `<span class="boom" aria-hidden="true">💥</span>${Array.from({ length: 16 },
+    (_, i) => `<i class="trozo" aria-hidden="true" style="--a:${i * 22.5}deg;--d:${50 + Math.random() * 45}px;--c:${colores[i % 4]}"></i>`).join('')}`);
+  boton.classList.add('explota');
+  toast('💥 ¡BOOM!');
+  setTimeout(() => {
+    boton.querySelectorAll('.boom, .trozo').forEach((e) => e.remove());
+    boton.classList.replace('explota', 'reaparece');
+    ronisExplotado = false;
+    setTimeout(() => boton.classList.remove('reaparece'), 700);
+  }, 5000);
+}
 
 // ---------- Estado ----------
 // shortcut: todo va en localStorage (~5 MB) con fotos en miniatura; pasar a IndexedDB si la nevera supera ~100 alimentos.
@@ -791,8 +820,9 @@ document.addEventListener('click', (e) => {
     const x = S.entrenos.find((e) => e.id === d.borrarEntreno);
     if (confirm(`¿Borrar «${x.nombre}» de tus entrenamientos?`)) { S.entrenos = S.entrenos.filter((e) => e !== x); guardar(); renderEntrenos(); previewObjetivo(); }
   } else if (d.mascota !== undefined) {
+    if (t.classList.contains('mascota-hoy')) return tocarRonis(t);
     estadoMascota('salta');
-    toast(FRASES.mascota[Math.floor(Math.random() * FRASES.mascota.length)]);
+    toast(alAzar(FRASES.mascota));
   }
 });
 
