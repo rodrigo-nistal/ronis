@@ -1,6 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bmr, objetivos, nutrientes, sumar, kcalPasos, kcalEntreno, proyeccion, tendencia, pendiente, calibrar } from './calc.js';
+import { bmr, objetivos, nutrientes, sumar, kcalPasos, kcalEntreno, proyeccion, tendencia, pendiente, calibrar, grasaNavy, rangoGrasa } from './calc.js';
+
+test('% de grasa (Marina de EE. UU.) y gasto en reposo con masa magra', () => {
+  assert.equal(grasaNavy({ sexo: 'h', altura: 175, cuello: 38, cintura: 85 }), 16.9);
+  assert.equal(grasaNavy({ sexo: 'm', altura: 165, cuello: 32, cintura: 72, cadera: 98 }), 27.4);
+  assert.equal(grasaNavy({ sexo: 'h', altura: 175, cuello: 40, cintura: 38 }), null); // cintura menor que el cuello
+  assert.equal(rangoGrasa('h', 16.9), 'Fitness');
+  assert.equal(rangoGrasa('m', 27.4), 'Normal');
+  assert.equal(bmr({ peso: 80, altura: 175, edad: 30, sexo: 'h', grasa: 17 }), 1804); // Katch-McArdle: 370 + 21,6 × 66,4
+});
 
 const fecha = (i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10);
 

@@ -1,9 +1,9 @@
 import {
   bmr, objetivos, nutrientes, sumar, kcalEntreno, gastoBase, recomendado, ajusteDiario, proyeccion,
-  tendencia, calibrar, diasEntre, PREPARACION, ENTRENOS,
+  tendencia, calibrar, diasEntre, grasaNavy, rangoGrasa, RANGOS_GRASA, PREPARACION, ENTRENOS,
 } from './calc.js';
 import { analizarFoto, sugerirRecetas, mensajeError } from './ai.js';
-import { mascota } from './mascota.js';
+import { mascota, cinta } from './mascota.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -40,6 +40,7 @@ const ICON = {
   correr: P('<circle cx="14" cy="4" r="2"/><path d="M6 20l4-5 3 2 1-5 3 3h3M9 9l3-2 2 1 0 4"/>'),
   llave: P('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>'),
   pesa: P('<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>'),
+  cinta: P('<ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v5c0 2.2 4 4 9 4s9-1.8 9-4V9M8 17v-2M12 18v-3M16 17v-2"/>'),
   plancha: P('<path d="M3 14h18l-2 5H5zM8 10c0-2 1-2 1-4M12 10c0-2 1-2 1-4M16 10c0-2 1-2 1-4"/>'),
   horno: P('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/><rect x="7" y="12" width="10" height="5" rx="1"/>'),
   airfryer: P('<path d="M6 21h12l1-14a5 5 0 0 0-5-4h-4a5 5 0 0 0-5 4z"/><path d="M8 11h8v6H8z"/>'),
@@ -56,7 +57,7 @@ const FRASES = {
 
 // ---------- Estado ----------
 // shortcut: todo va en localStorage (~5 MB) con fotos en miniatura; pasar a IndexedDB si la nevera supera ~100 alimentos.
-const S = Object.assign({ perfil: null, nevera: [], dias: {}, favoritas: [], recetas: [], entrenos: [], hechos: {}, pesos: {} }, JSON.parse(localStorage.getItem('ronis') || '{}'));
+const S = Object.assign({ perfil: null, nevera: [], dias: {}, favoritas: [], recetas: [], entrenos: [], hechos: {}, pesos: {}, medidas: {} }, JSON.parse(localStorage.getItem('ronis') || '{}'));
 function guardar() {
   try { localStorage.setItem('ronis', JSON.stringify(S)); return true; }
   catch { toast('No queda espacio para guardar. Borra algún alimento de la nevera.'); return false; }
@@ -205,7 +206,104 @@ function renderPerfil() {
   f.key.value = localStorage.getItem('ronis-key') || '';
   $('#perfil-nombre').textContent = p.nombre || 'Ronis';
   renderEntrenos();
+  renderGrasaFila();
   previewObjetivo(true);
+}
+const fechaCorta = (f) => new Date(`${f}T12:00`).toLocaleDateString('es', { day: 'numeric', month: 'short' });
+function renderGrasaFila() {
+  const g = S.perfil?.grasa, ultima = Object.keys(S.medidas).sort().at(-1);
+  $('#grasa-valor').textContent = g ? `${dec(g)} %` : '';
+  $('#grasa-info').innerHTML = g
+    ? `Medido el ${fechaCorta(ultima)} · <button type="button" class="enlace" data-quitar-grasa>Quitar</button>`
+    : 'Recomendado: más precisión';
+  $('[data-medir-grasa]').textContent = g ? 'Repetir' : 'Medir';
+}
+
+// ---------- % de grasa paso a paso ----------
+let med;
+const pasosGrasa = (sexo) => [
+  { t: 'Calcula tu % de grasa', txt: ['Solo necesitas una cinta métrica de costura.', 'Mídete por la mañana, en ayunas y antes de entrenar.', 'De pie y relajado, sin meter tripa. Cinta pegada a la piel, sin apretar.', 'Mide cada sitio 2 veces y apunta la media.'] },
+  { t: 'Cuello', campo: 'cuello', y: 148, rx: 22, min: 20, max: 70, txt: ['Rodea el cuello justo por debajo de la nuez.', 'Deja la cinta un poco inclinada hacia abajo por delante.', 'Mira al frente, sin bajar la cabeza.'] },
+  { t: 'Cintura', campo: 'cintura', y: 192, rx: 38, min: 40, max: 200, txt: [sexo === 'h' ? 'Rodea la cintura a la altura del ombligo.' : 'Rodea la cintura por la parte más estrecha, normalmente un poco por encima del ombligo.', 'Cinta paralela al suelo.', 'Suelta el aire con normalidad y mide al final.'] },
+  ...(sexo === 'm' ? [{ t: 'Cadera', campo: 'cadera', y: 224, rx: 40, min: 50, max: 200, txt: ['Rodea la cadera por la parte más ancha de los glúteos.', 'Pies juntos y cinta paralela al suelo.'] }] : []),
+  { t: 'Resultado', fin: true },
+];
+const resultadoGrasa = () => grasaNavy({ ...med, cuello: num(med.cuello), cintura: num(med.cintura), cadera: num(med.cadera) });
+function abrirGrasa() {
+  const p = leerPerfil();
+  if (!p.altura || !p.peso) return toast('Pon primero tu altura y tu peso');
+  med = { paso: 0, sexo: p.sexo, altura: p.altura, peso: p.peso, cuello: '', cintura: '', cadera: '' };
+  pintarGrasa();
+  $('#dlg-grasa').showModal();
+}
+function resultadoHtml(g) {
+  const MAX = 40, colores = ['#7cc6ff', 'var(--lima)', '#8fe07a', '#f5d76e', 'var(--naranja)'];
+  let previo = 0;
+  const tramos = RANGOS_GRASA[med.sexo].map(([max, nombre], i) => {
+    const fin = Math.min(max, MAX), s = `<span style="width:${((fin - previo) / MAX) * 100}%;background:${colores[i]}" title="${nombre}"></span>`;
+    previo = fin;
+    return s;
+  }).join('');
+  const marcas = RANGOS_GRASA[med.sexo].slice(0, -1).map(([max]) => `<small style="left:${(max / MAX) * 100}%">${max}</small>`).join('');
+  const grasaKg = (med.peso * g) / 100;
+  return `<div class="mascota-guia peq">${mascota()}</div>
+    <p class="sub">Tu % de grasa estimado</p>
+    <strong class="gran">${dec(g)} %</strong>
+    <p class="rango-nombre">${rangoGrasa(med.sexo, g)}</p>
+    <div class="escala">${tramos}<b style="--x:calc(${(Math.min(g, MAX) / MAX) * 100}% - 2px)"></b>${marcas}</div>
+    <div class="tarjeta proy-cab"><div><b>${dec(med.peso - grasaKg)} kg</b><small>de masa magra</small></div><div><b>${dec(grasaKg)} kg</b><small>de grasa</small></div></div>
+    <p class="nota">Margen de error de ±3–4 %. Lo importante es la tendencia: mídete igual cada 2–4 semanas.</p>`;
+}
+function pintarGrasa() {
+  const pasos = pasosGrasa(med.sexo), p = pasos[med.paso], g = p.fin ? resultadoGrasa() : null;
+  const cuerpo = p.fin
+    ? (g == null
+      ? `<div class="mascota-guia peq">${mascota()}</div><h2>Algo no cuadra</h2><p class="sub">Revisa las medidas: la cintura tiene que ser bastante mayor que el cuello.</p>`
+      : resultadoHtml(g))
+    : `<div class="mascota-guia">${mascota(false, p.y ? cinta(p.y, p.rx) : '')}</div><h2>${p.t}</h2>
+      <ol class="instr">${p.txt.map((x) => `<li>${x}</li>`).join('')}</ol>
+      ${p.campo ? `<label class="tarjeta fila medida"><b>${p.t}</b><input id="med-input" type="number" inputmode="decimal" step="0.5" min="${p.min}" max="${p.max}" value="${med[p.campo]}" placeholder="0"><em>cm</em></label>` : ''}`;
+  const siguiente = p.fin ? 'Guardar en mi perfil' : med.paso === 0 ? 'Empezar' : pasos[med.paso + 1].fin ? 'Ver resultado' : 'Siguiente';
+  $('#dlg-grasa').innerHTML = `<span class="asa"></span><button class="icono cerrar-hoja" data-cerrar aria-label="Cerrar">${ICON.cerrar}</button>
+    <div class="puntos-paso">${pasos.map((_, i) => `<i class="${i <= med.paso ? 'on' : ''} ${i === med.paso ? 'actual' : ''}"></i>`).join('')}</div>
+    <div class="paso">${cuerpo}</div>
+    <div class="botones-paso">${med.paso ? '<button class="btn-gris" data-paso="-1">Atrás</button>' : ''}
+      ${!p.fin || g != null ? `<button class="btn-blanco" data-paso="1">${siguiente}</button>` : ''}</div>`;
+  if (g != null) estadoMascota('salta');
+  $('#med-input')?.focus();
+}
+function moverPaso(dir) {
+  const p = pasosGrasa(med.sexo)[med.paso];
+  if (dir > 0 && p.fin) return guardarGrasa();
+  if (p.campo) {
+    const v = num($('#med-input').value);
+    if (dir > 0 && (v < p.min || v > p.max)) return toast(`Escribe la medida de ${p.t.toLowerCase()} en cm`);
+    med[p.campo] = v || '';
+  }
+  med.paso += dir;
+  pintarGrasa();
+}
+function guardarGrasa() {
+  if (!S.perfil) return toast('Guarda primero tu perfil con «Guardar objetivo»');
+  const g = resultadoGrasa();
+  S.medidas[hoy()] = { cuello: med.cuello, cintura: med.cintura, cadera: med.sexo === 'm' ? med.cadera : null, grasa: g, peso: med.peso };
+  S.perfil.grasa = g;
+  if (!guardar()) return;
+  $('#dlg-grasa').close();
+  renderGrasaFila();
+  previewObjetivo(true);
+  estadoMascota('salta');
+  toast(`% de grasa guardado: ${dec(g)} %`);
+}
+// Cambio real de grasa y masa magra entre la primera y la última medición.
+function composicionHtml() {
+  const ms = Object.entries(S.medidas).sort(([a], [b]) => (a < b ? -1 : 1));
+  if (!ms.length) return '<p class="nota-int">📏 <button type="button" class="enlace" data-medir-grasa>Mide tu % de grasa</button> para ver cuánta grasa y cuánto músculo cambias de verdad.</p>';
+  if (ms.length === 1) return `<p class="nota-int">📏 Primera medición: ${dec(ms[0][1].grasa)} % de grasa. Vuelve a medirte en 2–4 semanas para ver cuánta grasa y cuánta masa magra has cambiado de verdad.</p>`;
+  const [f0, a] = ms[0], [f1, b] = ms.at(-1);
+  const grasa = (b.peso * b.grasa - a.peso * a.grasa) / 100, magra = b.peso - a.peso - grasa;
+  return `<div class="proy-cab"><div><b class="mus">${kg(magra)}</b><small>masa magra real</small></div><div><b class="gra">${kg(grasa)}</b><small>grasa real</small></div></div>
+    <p class="nota-int">Del ${fechaCorta(f0)} al ${fechaCorta(f1)} (${dec(a.grasa)} % → ${dec(b.grasa)} %). La masa magra incluye músculo, agua y glucógeno: fíjate en la tendencia de varias mediciones.</p>`;
 }
 function guardarPeso() {
   const v = r1($('#peso-input').value);
@@ -221,7 +319,7 @@ const kgSem = (v) => `${v > 0.005 ? '+' : v < -0.005 ? '−' : ''}${dec(Math.abs
 function renderProgresoReal(p, animar) {
   const serie = seriePesos();
   if (serie.length < 2) {
-    $('#progreso-real').innerHTML = '<p class="vacio">Pésate 2–3 veces por semana desde «Hoy», en ayunas y después del baño. Con 2 semanas de datos ajusto tus calorías a tu gasto real.</p>';
+    $('#progreso-real').innerHTML = `<p class="vacio">Pésate 2–3 veces por semana desde «Hoy», en ayunas y después del baño. Con 2 semanas de datos ajusto tus calorías a tu gasto real.</p>${composicionHtml()}`;
     return;
   }
   const x0 = serie[0][0], dias = Math.max(1, diasEntre(x0, serie.at(-1)[0]));
@@ -244,7 +342,7 @@ function renderProgresoReal(p, animar) {
         : '<p class="nota-int ok-txt">✓ Tus calorías ya cuadran con tu gasto real.</p>'}`;
   }
   if (p.correccion) html += `<p class="nota-int">Corrección aplicada: ${p.correccion > 0 ? '+' : '−'}${Math.abs(p.correccion)} kcal/día · <button type="button" class="enlace" data-calibrar="0">Quitar</button></p>`;
-  $('#progreso-real').innerHTML = html;
+  $('#progreso-real').innerHTML = html + composicionHtml();
 }
 function renderEntrenos() {
   $('#lista-entrenos').innerHTML = S.entrenos.map((x, i) => `<div class="fila aparece" style="--i:${i}"><span class="emoji">${emoji(x)}</span>
@@ -257,7 +355,8 @@ function leerPerfil() {
   return {
     nombre: f.nombre.value.trim(), altura: num(f.altura.value), peso: num(f.peso.value), edad: num(f.edad.value),
     sexo: f.sexo.value, reposo: num(f.reposo.value), pasos: num(f.pasos.value), objetivo: f.objetivo.value,
-    ajuste: num(f.ajuste.value), experiencia: f.experiencia.value, fuerza: num(f.fuerza.value), correccion: S.perfil?.correccion || 0,
+    ajuste: num(f.ajuste.value), experiencia: f.experiencia.value, fuerza: num(f.fuerza.value),
+    correccion: S.perfil?.correccion || 0, grasa: S.perfil?.grasa || 0,
   };
 }
 const kg = (v) => {
@@ -278,7 +377,8 @@ function renderProyeccion(p) {
     + filas.map((f) => `<div class="proy-fila"><span>Mes ${f.mes}</span>
         <div class="barras"><i class="m" style="--w:${(Math.abs(f.musculo) / max) * 100}%"></i><i class="g" style="--w:${(Math.abs(f.grasa) / max) * 100}%"></i></div>
         <b>${f.peso.toFixed(1).replace('.', ',')} kg</b>
-        <small><span class="mus">${kg(f.musculo)} músculo</span> · <span class="gra">${kg(f.grasa)} grasa</span></small></div>`).join('');
+        <small><span class="mus">${kg(f.musculo)} músculo</span> · <span class="gra">${kg(f.grasa)} grasa</span>${p.grasa
+          ? ` · ${dec((((p.peso * p.grasa) / 100 + f.grasa) / f.peso) * 100)} %` : ''}</small></div>`).join('');
 }
 function previewObjetivo(animar = false) {
   const p = leerPerfil();
@@ -501,6 +601,15 @@ document.addEventListener('click', (e) => {
     renderHoy();
     if (!ya) { estadoMascota('salta'); toast(`${emoji(x)} ${x.nombre}: +${x.kcal} kcal para comer hoy`); }
   } else if (d.guardarPeso !== undefined) guardarPeso();
+  else if (d.medirGrasa !== undefined) abrirGrasa();
+  else if (d.paso) moverPaso(+d.paso);
+  else if (d.quitarGrasa !== undefined) {
+    S.perfil.grasa = 0;
+    if (!guardar()) return;
+    renderGrasaFila();
+    previewObjetivo();
+    toast('% de grasa quitado del cálculo');
+  }
   else if (d.calibrar !== undefined) {
     S.perfil.correccion = +d.calibrar;
     if (!guardar()) return;
@@ -522,6 +631,7 @@ document.addEventListener('click', (e) => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'peso-input') { e.preventDefault(); guardarPeso(); }
+  if (e.key === 'Enter' && e.target.id === 'med-input') { e.preventDefault(); moverPaso(1); }
 });
 
 $('#dlg-registro').addEventListener('input', (e) => {

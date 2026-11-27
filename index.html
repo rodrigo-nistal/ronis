@@ -62,6 +62,8 @@
         <label class="fila"><span data-icon="usuario"></span><b>Nombre</b><input name="nombre" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></label>
         <label class="fila"><span data-icon="regla"></span><b>Altura</b><input name="altura" type="number" inputmode="numeric" min="100" max="250" required><em>cm</em></label>
         <label class="fila"><span data-icon="bascula"></span><b>Peso</b><input name="peso" type="number" inputmode="decimal" step="0.1" min="30" max="300" required><em>kg</em></label>
+        <div class="fila"><span data-icon="cinta"></span><div><b>% de grasa</b><small id="grasa-info">Recomendado: más precisión</small></div>
+          <span id="grasa-valor"></span><button type="button" class="chip" data-medir-grasa>Medir</button></div>
         <label class="fila"><span data-icon="tarta"></span><b>Edad</b><input name="edad" type="number" inputmode="numeric" min="14" max="100" required><em>años</em></label>
         <label class="fila"><span data-icon="usuario"></span><b>Sexo</b><select name="sexo"><option value="h">Hombre</option><option value="m">Mujer</option></select></label>
         <label class="fila"><span data-icon="llama"></span><b>Gasto en reposo</b><input name="reposo" type="number" inputmode="numeric" min="800" max="4000" placeholder="auto"><em>kcal</em></label>
@@ -124,6 +126,7 @@
 <dialog id="dlg-registro" class="hoja" aria-label="Registrar comida"></dialog>
 <dialog id="dlg-alimento" class="hoja" aria-label="Alimento"></dialog>
 <dialog id="dlg-entreno" class="hoja" aria-label="Nuevo entrenamiento"></dialog>
+<dialog id="dlg-grasa" class="hoja" aria-label="Calcula tu porcentaje de grasa"></dialog>
 
 <div id="cargando" hidden role="status" aria-live="polite">
   <div class="cargando-mascota" data-mascota></div>

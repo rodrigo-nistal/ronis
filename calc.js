@@ -27,9 +27,27 @@ export const ENTRENOS = {
 
 const CERO = () => ({ kcal: 0, proteina: 0, carbos: 0, grasas: 0 });
 
-// Mifflin-St Jeor
-export const bmr = ({ peso, altura, edad, sexo }) =>
-  Math.round(10 * peso + 6.25 * altura - 5 * edad + (sexo === 'h' ? 5 : -161));
+// Katch-McArdle si se conoce el % de grasa (usa la masa magra, más preciso); si no, Mifflin-St Jeor.
+export const bmr = ({ peso, altura, edad, sexo, grasa }) => (grasa > 0
+  ? Math.round(370 + 21.6 * peso * (1 - grasa / 100))
+  : Math.round(10 * peso + 6.25 * altura - 5 * edad + (sexo === 'h' ? 5 : -161)));
+
+// % de grasa con el método de la Marina de EE. UU. (medidas en cm). null si las medidas no cuadran.
+export function grasaNavy({ sexo, altura, cuello, cintura, cadera }) {
+  const lg = Math.log10;
+  const d = sexo === 'h'
+    ? 1.0324 - 0.19077 * lg(cintura - cuello) + 0.15456 * lg(altura)
+    : 1.29579 - 0.35004 * lg(cintura + cadera - cuello) + 0.221 * lg(altura);
+  const g = 495 / d - 450;
+  return Number.isFinite(g) && g >= 2 && g <= 60 ? Math.round(g * 10) / 10 : null;
+}
+
+// Rangos del American Council on Exercise: [límite superior, nombre].
+export const RANGOS_GRASA = {
+  h: [[6, 'Esencial'], [14, 'Atlético'], [18, 'Fitness'], [25, 'Normal'], [Infinity, 'Alto']],
+  m: [[14, 'Esencial'], [21, 'Atlético'], [25, 'Fitness'], [32, 'Normal'], [Infinity, 'Alto']],
+};
+export const rangoGrasa = (sexo, g) => RANGOS_GRASA[sexo].find(([max]) => g < max)[1];
 
 // ~0,0005 kcal por paso y kg de peso (unas 40 kcal cada 1.000 pasos con 80 kg).
 export const kcalPasos = (pasos, peso) => Math.round((pasos || 0) * peso * 0.0005);
