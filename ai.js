@@ -1,7 +1,10 @@
-// Llamadas a Claude directamente desde el navegador con la API key del usuario.
+// Llamadas a la IA directamente desde el navegador con la API key del usuario: Claude (sk-ant-…) o Gemini gratis (AIza…).
 // shortcut: la key vive en este dispositivo; si la app la usan otras personas, mover estas llamadas a un servidor.
 const SDK = 'https://esm.sh/@anthropic-ai/sdk@1.8.0';
 const MODEL = 'claude-opus-5-5';
+const GEMINI_MODEL = 'gemini-3.8-flash'; // estable, gratuito y con entrada de imagen (noviembre 2026)
+
+export const proveedor = (key = localStorage.getItem('ronis-key') || '') => (key.startsWith('AIza') ? 'gemini' : key ? 'claude' : null);
 
 const str = { type: 'string' };
 const num = { type: 'number' };
@@ -21,9 +24,37 @@ const RECETAS = obj({
   },
 });
 
+// El esquema de Gemini (generateContent) usa tipos en mayúsculas y no admite additionalProperties.
+const aGemini = ({ additionalProperties, ...s }) => ({
+  ...s,
+  type: s.type.toUpperCase(),
+  ...(s.properties && { properties: Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, aGemini(v)])) }),
+  ...(s.items && { items: aGemini(s.items) }),
+});
+
+async function pedirGemini(content, schema, key) {
+  const parts = content.map((b) => (b.type === 'image'
+    ? { inline_data: { mime_type: b.source.media_type, data: b.source.data } }
+    : { text: b.text }));
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts }],
+      generationConfig: { responseMimeType: 'application/json', responseSchema: aGemini(schema) },
+    }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(j.error?.message || `Error ${r.status}`), { status: r.status });
+  const texto = j.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('');
+  if (!texto) throw new Error('Gemini no ha devuelto respuesta. Prueba con otra foto.');
+  return JSON.parse(texto);
+}
+
 async function pedir(content, schema) {
   const apiKey = localStorage.getItem('ronis-key');
-  if (!apiKey) throw new Error('Añade tu API key de Anthropic en Perfil para usar la IA.');
+  if (!apiKey) throw new Error('Añade tu API key (Gemini gratis o Claude) en Perfil para usar la IA.');
+  if (proveedor(apiKey) === 'gemini') return pedirGemini(content, schema, apiKey);
   const { default: Anthropic } = await import(SDK); // carga perezosa: la app funciona sin conexión salvo la IA
   const client = new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   const r = await client.beta.messages.create({
@@ -72,8 +103,11 @@ Reglas:
 
 export function mensajeError(e) {
   if (!navigator.onLine) return 'Sin conexión: la IA necesita internet.';
-  if (e?.status === 401) return 'La API key no es válida. Revísala en Perfil.';
-  if (e?.status === 429) return 'Demasiadas peticiones seguidas. Espera un momento.';
+  // Gemini responde 400 con «API key not valid» en vez de 401.
+  if (e?.status === 401 || e?.status === 403 || (e?.status === 400 && /api key/i.test(e.message))) return 'La API key no es válida. Revísala en Perfil.';
+  if (e?.status === 429) return proveedor() === 'gemini'
+    ? 'Has llegado al límite gratuito de Gemini. Espera un poco o prueba mañana.'
+    : 'Demasiadas peticiones seguidas. Espera un momento.';
   if (e?.status >= 500) return 'El servicio de IA está saturado. Prueba en un rato.';
   return e?.message || 'Algo ha fallado.';
 }

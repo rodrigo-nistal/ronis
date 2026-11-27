@@ -2,7 +2,7 @@ import {
   bmr, objetivos, nutrientes, sumar, kcalEntreno, gastoBase, recomendado, ajusteDiario, proyeccion,
   tendencia, calibrar, diasEntre, grasaNavy, rangoGrasa, RANGOS_GRASA, PREPARACION, ENTRENOS,
 } from './calc.js';
-import { analizarFoto, sugerirRecetas, mensajeError } from './ai.js';
+import { analizarFoto, sugerirRecetas, mensajeError, proveedor } from './ai.js';
 import { nubeConfigurada, usuario, entrar, crearCuenta, salir, bajar, subir, mensajeNube } from './nube.js';
 import { mascota, cinta } from './mascota.js';
 
@@ -271,11 +271,17 @@ function renderPerfil() {
   f.fuerza.value = p.fuerza ?? 3;
   if (p.objetivo) f.querySelector(`[value="${p.objetivo}"]`).checked = true;
   f.key.value = localStorage.getItem('ronis-key') || '';
+  mostrarProveedor();
   $('#perfil-nombre').textContent = p.nombre || 'Ronis';
   renderEntrenos();
   renderGrasaFila();
   renderCuenta();
   previewObjetivo(true);
+}
+// Debajo de «API key»: qué IA se va a usar según cómo empieza la clave.
+function mostrarProveedor() {
+  const key = $('#form-perfil').key.value.trim();
+  $('#ia-proveedor').textContent = { gemini: 'Gemini · gratis', claude: key.startsWith('sk-ant-') ? 'Claude' : 'Clave no reconocida' }[proveedor(key)] || 'Sin clave';
 }
 function renderCuenta() {
   $('#cuenta-seccion').hidden = !nubeConfigurada();
@@ -303,7 +309,7 @@ function pintarLogin(email = '') {
         <label class="fila"><b>Email</b><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="tu@email.com" value="${esc(email)}"></label>
         <label class="fila"><b>Contraseña</b><input name="password" type="password" autocomplete="${nueva ? 'new-password' : 'current-password'}" enterkeyhint="go" placeholder="${nueva ? 'Mínimo 8 caracteres' : 'Obligatoria'}"></label>
       </div>
-      <p class="nota">Solo tú puedes ver tus datos. La API key de Claude no se sube.</p>
+      <p class="nota">Solo tú puedes ver tus datos. La API key de la IA no se sube.</p>
       <button class="btn-blanco">${nueva ? 'Crear cuenta' : 'Entrar'}</button>
     </form>`;
 }
@@ -828,6 +834,7 @@ $('#archivo').addEventListener('change', (e) => {
 $('#form-perfil').addEventListener('input', (e) => {
   const f = e.currentTarget;
   e.target.closest('.fila')?.classList.remove('error');
+  if (e.target.name === 'key') return mostrarProveedor();
   if (e.target.id === 'ajuste-rango') f.ajuste.value = e.target.value;
   if (e.target.name === 'objetivo') f.ajuste.value = ''; // al cambiar de objetivo se vuelve a lo recomendado
   previewObjetivo();

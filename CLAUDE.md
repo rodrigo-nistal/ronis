@@ -9,7 +9,7 @@ Sin build ni dependencias: HTML + CSS + JS (módulos ES) servidos tal cual.
 - `index.html` — las 4 vistas (`#hoy`, `#nevera`, `#recetas`, `#perfil`), barra de pestañas y `<dialog class="hoja">` (registro, alimento, entreno, guía de grasa).
 - `app.js` — estado, render de vistas, diálogos y eventos (delegados en `document` por `data-*`).
 - `calc.js` — **toda la lógica numérica, pura y probada** (`calc.test.js`, `node --test`).
-- `ai.js` — Claude (`claude-opus-5-5`) desde el navegador con la API key del usuario: lectura de etiquetas/fotos y recetas, con `output_config.format` JSON schema. SDK `@anthropic-ai/sdk@1.8.0` cargado perezosamente desde esm.sh.
+- `ai.js` — IA desde el navegador con la API key del usuario; el proveedor se detecta por la clave: `AIza…` → Gemini (`gemini-3.8-flash`, REST `generateContent`, gratis), `sk-ant-…` → Claude (`claude-opus-5-5`): lectura de etiquetas/fotos y recetas, con `output_config.format` JSON schema. SDK `@anthropic-ai/sdk@1.8.0` cargado perezosamente desde esm.sh.
 - `nube.js` — cuenta (email + contraseña) y sincronización con Supabase (proyecto propio `glsizgalfcyeypaczaaj`, clave publishable en el código). Una fila por usuario en `public.datos` con todo `S` en `estado` (jsonb); RLS en `supabase.sql`. Gana la copia más reciente (`ronis-actualizado`); al entrar con datos en ambos lados se pregunta. La API key de Claude nunca se sube. Supabase-js `2.119.0` desde esm.sh.
 - `mascota.js` — SVG de la mascota (`mascota(soloCabeza, extra)`) y `cinta(y, rx)`.
 - `style.css` — tokens en `:root`, animaciones; respeta `prefers-reduced-motion`.
