@@ -4,7 +4,8 @@ const SDK = 'https://esm.sh/@anthropic-ai/sdk@1.8.0';
 const MODEL = 'claude-opus-5-5';
 const GEMINI_MODEL = 'gemini-3.8-flash'; // estable, gratuito y con entrada de imagen (noviembre 2026)
 
-export const proveedor = (key = localStorage.getItem('ronis-key') || '') => (key.startsWith('AIza') ? 'gemini' : key ? 'claude' : null);
+// Las claves de Claude empiezan por «sk-ant-»; cualquier otra se trata como de Gemini (Google usa «AIza…» y también «AQ…»).
+export const proveedor = (key = localStorage.getItem('ronis-key') || '') => (key.startsWith('sk-ant-') ? 'claude' : key ? 'gemini' : null);
 
 const str = { type: 'string' };
 const num = { type: 'number' };

@@ -281,7 +281,7 @@ function renderPerfil() {
 // Debajo de «API key»: qué IA se va a usar según cómo empieza la clave.
 function mostrarProveedor() {
   const key = $('#form-perfil').key.value.trim();
-  $('#ia-proveedor').textContent = { gemini: 'Gemini · gratis', claude: key.startsWith('sk-ant-') ? 'Claude' : 'Clave no reconocida' }[proveedor(key)] || 'Sin clave';
+  $('#ia-proveedor').textContent = { gemini: 'Gemini · gratis', claude: 'Claude' }[proveedor(key)] || 'Sin clave';
 }
 function renderCuenta() {
   $('#cuenta-seccion').hidden = !nubeConfigurada();
