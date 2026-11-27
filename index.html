@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ronis</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main id="app">
+
+  <section class="vista" id="hoy">
+    <header class="cab">
+      <div><p class="marca" id="hoy-nombre">Ronis</p><h1>Hoy</h1></div>
+      <p class="fecha" id="hoy-fecha"></p>
+    </header>
+    <div class="anillo-wrap">
+      <svg class="anillo" viewBox="0 0 220 220"><circle class="pista" cx="110" cy="110" r="96"/><circle class="progreso" id="anillo" cx="110" cy="110" r="96" pathLength="100"/></svg>
+      <div class="anillo-centro"><strong id="kcal-rest">0</strong><span id="kcal-label">kcal restantes</span></div>
+      <button class="mascota-hoy" data-mascota aria-label="Ronis, tu mascota"></button>
+    </div>
+    <p class="resumen" id="kcal-resumen"></p>
+    <div class="tarjeta macros" id="macros"></div>
+    <div class="entrenos-hoy" id="entrenos-hoy"></div>
+    <div class="tarjeta lista" id="peso-hoy"></div>
+    <div class="tarjeta lista" id="comidas"></div>
+    <button class="btn-blanco" data-accion="registrar"><span data-icon="mas"></span>Registrar comida</button>
+  </section>
+
+  <section class="vista" id="nevera">
+    <header class="cab">
+      <h1>Mi nevera</h1>
+      <button class="icono redondo" data-accion="manual" aria-label="Añadir alimento a mano" data-icon="mas"></button>
+    </header>
+    <button class="btn-blanco" data-escanear="auto"><span data-icon="escanear"></span>Escanear alimento</button>
+    <div class="dos">
+      <button class="btn-gris" data-escanear="etiqueta"><span data-icon="codigo"></span>Etiqueta</button>
+      <button class="btn-gris" data-escanear="producto"><span data-icon="camara"></span>Foto del producto</button>
+    </div>
+    <div class="rejilla" id="lista-nevera"></div>
+    <input type="file" id="archivo" accept="image/*" hidden>
+  </section>
+
+  <section class="vista" id="recetas">
+    <header class="cab">
+      <h1>Recetas</h1>
+      <button class="pill" data-sugerir><span class="pill-cara" data-mascota="cabeza"></span>Sugerir receta</button>
+    </header>
+    <p class="sub" id="recetas-margen"></p>
+    <div id="lista-recetas"></div>
+  </section>
+
+  <section class="vista" id="perfil">
+    <header class="cab"><div><p class="marca" id="perfil-nombre">Ronis</p><h1>Mi objetivo</h1></div></header>
+    <form id="form-perfil">
+      <div class="tarjeta lista campos">
+        <label class="fila"><span data-icon="usuario"></span><b>Nombre</b><input name="nombre" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></label>
+        <label class="fila"><span data-icon="regla"></span><b>Altura</b><input name="altura" type="number" inputmode="numeric" min="100" max="250" required><em>cm</em></label>
+        <label class="fila"><span data-icon="bascula"></span><b>Peso</b><input name="peso" type="number" inputmode="decimal" step="0.1" min="30" max="300" required><em>kg</em></label>
+        <label class="fila"><span data-icon="tarta"></span><b>Edad</b><input name="edad" type="number" inputmode="numeric" min="14" max="100" required><em>años</em></label>
+        <label class="fila"><span data-icon="usuario"></span><b>Sexo</b><select name="sexo"><option value="h">Hombre</option><option value="m">Mujer</option></select></label>
+        <label class="fila"><span data-icon="llama"></span><b>Gasto en reposo</b><input name="reposo" type="number" inputmode="numeric" min="800" max="4000" placeholder="auto"><em>kcal</em></label>
+      </div>
+      <p class="nota">Si no sabes tu gasto en reposo, déjalo en «auto» y lo calculo con tu altura, peso, edad y sexo.</p>
+      <h2 class="titulo">Actividad semanal</h2>
+      <div class="tarjeta lista campos">
+        <label class="fila"><span data-icon="correr"></span><b>Pasos diarios</b><input name="pasos" type="number" inputmode="numeric" min="0" max="60000" step="100" required placeholder="obligatorio"><em>pasos</em></label>
+      </div>
+      <p class="nota">Tu media de pasos al día de la última semana (la ves en el móvil o el reloj).</p>
+      <div class="tarjeta lista" id="lista-entrenos"></div>
+      <p class="nota">Márcalos en «Hoy» los días que entrenes y se suman a tus calorías de ese día.</p>
+      <h2 class="titulo">Objetivo</h2>
+      <div class="seg" role="radiogroup" aria-label="Objetivo">
+        <label><input type="radio" name="objetivo" value="deficit" checked>Déficit</label>
+        <label><input type="radio" name="objetivo" value="mantener">Mantener</label>
+        <label><input type="radio" name="objetivo" value="superavit">Superávit</label>
+      </div>
+      <div class="tarjeta lista campos">
+        <div id="ajuste-fila">
+          <label class="fila"><span data-icon="llama"></span><b id="ajuste-label">Déficit diario</b><input name="ajuste" type="number" inputmode="numeric" min="50" max="1500" step="10"><em>kcal</em></label>
+          <div class="rango"><input type="range" id="ajuste-rango" min="100" max="1200" step="10" aria-label="Kcal de déficit o superávit al día"></div>
+        </div>
+        <label class="fila"><span data-icon="pesa"></span><b>Entrenando fuerza</b><select name="experiencia">
+          <option value="principiante">Menos de 1 año</option><option value="intermedio" selected>1 a 3 años</option><option value="avanzado">Más de 3 años</option></select></label>
+      </div>
+      <p class="nota" id="obj-nota"></p>
+      <div class="tarjeta objetivo-kcal">
+        <strong><span id="obj-kcal">–</span> kcal/día</strong>
+        <p>Objetivo en días sin entreno</p>
+        <small id="obj-macros"></small>
+        <small id="obj-entrenos"></small>
+      </div>
+      <h2 class="titulo">Tu progreso real</h2>
+      <div class="tarjeta progreso-real" id="progreso-real"></div>
+      <h2 class="titulo">Tu progreso estimado</h2>
+      <div class="tarjeta proyeccion" id="proyeccion"></div>
+      <p class="nota">Con entreno de fuerza 2–4 días por semana y la proteína indicada. Es una guía: el cuerpo se adapta, así que revisa tu peso cada 2–3 semanas.</p>
+      <h2 class="titulo">Inteligencia artificial</h2>
+      <div class="tarjeta lista campos">
+        <label class="fila"><span data-icon="llave"></span><b>API key</b><input name="key" type="password" autocomplete="off" placeholder="sk-ant-…" spellcheck="false"></label>
+      </div>
+      <p class="nota">Se guarda solo en este dispositivo y se usa para leer etiquetas y crear recetas con Claude.</p>
+      <button class="btn-blanco">Guardar objetivo</button>
+    </form>
+  </section>
+
+</main>
+
+<nav class="tabbar">
+  <button data-ir="hoy" data-icon="casa">Hoy</button>
+  <button data-ir="nevera" data-icon="nevera">Nevera</button>
+  <button data-ir="recetas" data-icon="gorro">Recetas</button>
+  <button data-ir="perfil" data-icon="usuario">Perfil</button>
+</nav>
+
+<dialog id="dlg-registro" class="hoja" aria-label="Registrar comida"></dialog>
+<dialog id="dlg-alimento" class="hoja" aria-label="Alimento"></dialog>
+<dialog id="dlg-entreno" class="hoja" aria-label="Nuevo entrenamiento"></dialog>
+
+<div id="cargando" hidden role="status" aria-live="polite">
+  <div class="cargando-mascota" data-mascota></div>
+  <p id="cargando-texto"></p>
+  <div class="puntos"><i></i><i></i><i></i></div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

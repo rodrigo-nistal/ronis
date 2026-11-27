@@ -1,0 +1,9 @@
+{
+  "name": "ronis",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx -y http-server@14.1.1 -c-1 -p 5173",
+    "test": "node --test"
+  }
+}

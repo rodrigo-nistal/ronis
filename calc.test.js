@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bmr, objetivos, nutrientes, sumar, kcalPasos, kcalEntreno, proyeccion, tendencia, pendiente, calibrar } from './calc.js';
+
+const fecha = (i) => new Date(Date.UTC(2026, 10, 1 + i)).toISOString().slice(0, 10);
+
+test('tendencia suaviza los picos de agua', () => {
+  const t = tendencia([[fecha(0), 80], [fecha(1), 81], [fecha(2), 80]]);
+  assert.equal(t[1][2].toFixed(3), '80.100');
+  assert.ok(t[2][2] > 80 && t[2][2] < 80.1);
+  assert.equal(pendiente([[0, 80], [7, 79.3], [14, 78.6]]).toFixed(6), '-0.100000');
+});
+
+test('calibración con el peso real', () => {
+  const p = { peso: 80, altura: 175, edad: 30, sexo: 'h', reposo: 1750, pasos: 8000, objetivo: 'deficit' }; // gasto app 2245
+  const pesos = [0, 4, 7, 11, 14, 18, 21].map((d) => [fecha(d), 80 - 0.06 * d]); // −0,42 kg/semana
+  const comidas = Object.fromEntries(Array.from({ length: 22 }, (_, d) => [fecha(d), 1805]));
+  const r = calibrar(p, pesos, comidas, {}, fecha(21));
+  assert.equal(r.gastoReal, Math.round(1805 + 0.06 * 7700)); // 2267
+  assert.equal(r.correccion, 20);
+  assert.equal(objetivos({ ...p, correccion: r.correccion }).kcal, 1805 + 20);
+  // datos insuficientes → explica qué falta
+  assert.match(calibrar(p, pesos.slice(0, 3), comidas, {}, fecha(21)).motivo, /4 pesajes/);
+  assert.match(calibrar(p, pesos, {}, {}, fecha(21)).motivo, /10 días/);
+});
+
+test('gasto en reposo (Mifflin-St Jeor)', () => {
+  assert.equal(bmr({ peso: 80, altura: 175, edad: 30, sexo: 'h' }), 1749);
+  assert.equal(bmr({ peso: 60, altura: 165, edad: 30, sexo: 'm' }), 1320);
+});
+
+test('pasos y entrenamientos', () => {
+  assert.equal(kcalPasos(8000, 80), 320);
+  assert.equal(kcalPasos(undefined, 80), 0);
+  assert.equal(kcalEntreno(7.8, 80, 60), 544); // boxeo 1 h con 80 kg
+});
+
+test('objetivo diario: reposo + pasos + entreno del día, priorizando músculo', () => {
+  const p = { peso: 80, altura: 175, edad: 30, sexo: 'h', reposo: 1750, pasos: 8000 }; // gasto base 2245
+  // déficit: 5,5 kcal/kg (~0,5 % del peso/semana), proteína 2,2 g/kg, grasa mínima 0,8 g/kg
+  assert.deepEqual(objetivos({ ...p, objetivo: 'deficit' }), { kcal: 1805, proteina: 176, carbos: 131, grasas: 64 });
+  assert.equal(objetivos({ ...p, objetivo: 'deficit' }, 544).kcal, 2349); // el entreno se suma entero
+  assert.equal(objetivos({ ...p, objetivo: 'mantener' }).kcal, 2245);
+  assert.deepEqual(objetivos({ ...p, objetivo: 'superavit' }), { kcal: 2465, proteina: 144, carbos: 319, grasas: 68 });
+  assert.equal(objetivos({ ...p, objetivo: 'deficit', ajuste: 500 }).kcal, 1745); // kcal elegidas por el usuario
+  assert.equal(objetivos({ ...p, objetivo: 'superavit', ajuste: 300 }, 544).kcal, 2245 + 544 + 300);
+});
+
+test('proyección mes a mes de músculo y grasa', () => {
+  const p = { peso: 80, altura: 175, edad: 30, sexo: 'h', reposo: 1750, pasos: 8000, experiencia: 'intermedio' };
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const def = proyeccion({ ...p, objetivo: 'deficit' }); // -440 kcal/día
+  assert.deepEqual([r2(def[0].musculo), r2(def[0].grasa)], [-0.17, -1.54]);
+  assert.equal(def.length, 6);
+  assert.equal(r2(def[5].grasa), r2(def[0].grasa * 6));
+  const vol = proyeccion({ ...p, objetivo: 'superavit' }); // +220 kcal/día ≈ 0,86 kg/mes, tope músculo 0,48
+  assert.deepEqual([r2(vol[0].musculo), r2(vol[0].grasa)], [0.48, 0.38]);
+  const novato = proyeccion({ ...p, objetivo: 'superavit', experiencia: 'principiante' });
+  assert.ok(novato[0].musculo > vol[0].musculo && novato[0].grasa < vol[0].grasa);
+  const recomp = proyeccion({ ...p, objetivo: 'mantener' });
+  assert.equal(r2(recomp[0].peso), 80);
+  assert.ok(recomp[0].musculo > 0 && recomp[0].grasa < 0);
+});
+
+test('el déficit nunca pasa del 25 % del gasto', () => {
+  const p = { peso: 120, altura: 160, edad: 60, sexo: 'm', reposo: 1200, pasos: 0, objetivo: 'deficit' };
+  assert.equal(objetivos(p).kcal, Math.round(1320 * 0.75));
+});
+
+test('nutrientes de una comida con aceite', () => {
+  const pollo = { kcal: 120, proteina: 23, carbos: 0, grasas: 2.6 };
+  assert.deepEqual(nutrientes([{ food: pollo, gramos: 150 }], 5), { kcal: 225, proteina: 35, carbos: 0, grasas: 9 });
+});
+
+test('sumar comidas del día', () => {
+  assert.deepEqual(sumar([{ kcal: 100, proteina: 10, carbos: 5, grasas: 1 }, { kcal: 50, proteina: 0, carbos: 10, grasas: 2 }]),
+    { kcal: 150, proteina: 10, carbos: 15, grasas: 3 });
+});
