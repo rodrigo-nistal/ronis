@@ -6,7 +6,7 @@ Publicada en https://rodrigo-nistal.github.io/ronis/ (GitHub Pages desde `main`,
 
 ## Stack y archivos
 Sin build ni dependencias: HTML + CSS + JS (módulos ES) servidos tal cual.
-- `index.html` — las 4 vistas (`#hoy`, `#nevera`, `#recetas`, `#perfil`), barra de pestañas y `<dialog class="hoja">` (registro, alimento, entreno, guía de grasa).
+- `index.html` — las 5 vistas (`#hoy`, `#nevera`, `#recetas`, `#progreso` — historial diario, progreso real y estimado —, `#perfil`), barra de pestañas y `<dialog class="hoja">` (registro, alimento, entreno, guía de grasa).
 - `app.js` — estado, render de vistas, diálogos y eventos (delegados en `document` por `data-*`).
 - `calc.js` — **toda la lógica numérica, pura y probada** (`calc.test.js`, `node --test`).
 - `ai.js` — IA desde el navegador con la API key del usuario; el proveedor se detecta por la clave: `sk-ant-…` → Claude, cualquier otra (`AIza…`, `AQ…`) → Gemini (REST `generateContent`, gratis; prueba `gemini-3.5-flash-lite` y de reserva `gemini-3.6-flash`, 45 s cada uno; `gemini-3.8-flash` se colgaba con la clave gratuita), `sk-ant-…` → Claude (`claude-opus-5-5`): lectura de etiquetas/fotos y recetas, con `output_config.format` JSON schema. SDK `@anthropic-ai/sdk@1.8.0` cargado perezosamente desde esm.sh.

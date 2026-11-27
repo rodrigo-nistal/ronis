@@ -187,6 +187,23 @@ details[open] ol { animation: entrar .35s var(--ease); }
 .barras i { display: block; height: 6px; border-radius: 9px; width: var(--w); min-width: 3px; transition: width .4s var(--ease); }
 .barras .m { background: var(--lila); } .barras .g { background: var(--naranja); }
 
+/* Progreso */
+.resumen-semana { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; padding: 16px 6px; }
+.resumen-semana > div + div { border-left: .5px solid var(--sep); }
+.resumen-semana b { display: block; font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.resumen-semana small { color: var(--mut); font-size: 12px; }
+.bien { color: var(--lima); } .mal { color: var(--naranja); }
+#grafica-dias { padding: 14px 8px 0; }
+.barras-dias { width: 100%; display: block; overflow: visible; }
+.barras-dias rect { transform-box: fill-box; transform-origin: bottom; animation: crecer .6s var(--ease) both; animation-delay: calc(var(--i, 0) * 35ms); }
+.barras-dias rect.bien { fill: var(--lima); } .barras-dias rect.mal { fill: var(--naranja); }
+.barras-dias .gasto { stroke: #fff; stroke-width: 2; stroke-linecap: round; opacity: .85; }
+.barras-dias text { fill: var(--mut); font-size: 10px; text-anchor: middle; }
+@keyframes crecer { from { transform: scaleY(0); } }
+.fila.dia > div:first-child small { white-space: normal; }
+.dia-der { flex: none !important; text-align: right; }
+.dia-der b { font-variant-numeric: tabular-nums; }
+
 /* Peso real */
 .chip.hecho { background: var(--lima); color: #000; border-color: var(--lima); }
 #peso-hoy .fila { gap: 10px; }
@@ -368,7 +385,7 @@ dialog.hoja .tarjeta, dialog.hoja .chip:not([aria-pressed="true"]), dialog.hoja 
 /* Barra de pestañas */
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; max-width: 480px; margin: auto; z-index: 10;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   padding: 8px 10px calc(8px + env(safe-area-inset-bottom));
   background: rgb(18 18 20 / .82); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
   border: 1px solid var(--line); border-bottom: 0; border-radius: 24px 24px 0 0;

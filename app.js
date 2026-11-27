@@ -1,6 +1,7 @@
 import {
   bmr, objetivos, nutrientes, sumar, kcalEntreno, gastoBase, recomendado, ajusteDiario, proyeccion,
   tendencia, calibrar, diasEntre, grasaNavy, rangoGrasa, RANGOS_GRASA, PREPARACION, ENTRENOS,
+  historial, resumenSemana, balanceBueno,
 } from './calc.js';
 import { analizarFoto, sugerirRecetas, mensajeError, proveedor } from './ai.js';
 import { nubeConfigurada, usuario, entrar, crearCuenta, salir, bajar, subir, mensajeNube } from './nube.js';
@@ -45,6 +46,7 @@ const ICON = {
   correr: P('<circle cx="14" cy="4" r="2"/><path d="M6 20l4-5 3 2 1-5 3 3h3M9 9l3-2 2 1 0 4"/>'),
   llave: P('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>'),
   pesa: P('<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>'),
+  grafica: P('<path d="M3 20h18M6 16v-4M11 16V6M16 16v-7M21 16v-2"/>'),
   cinta: P('<ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v5c0 2.2 4 4 9 4s9-1.8 9-4V9M8 17v-2M12 18v-3M16 17v-2"/>'),
   plancha: P('<path d="M3 14h18l-2 5H5zM8 10c0-2 1-2 1-4M12 10c0-2 1-2 1-4M16 10c0-2 1-2 1-4"/>'),
   horno: P('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/><rect x="7" y="12" width="10" height="5" rx="1"/>'),
@@ -195,7 +197,7 @@ function ir(vista) {
   for (const s of $$('.vista')) s.classList.toggle('activa', s.id === vista);
   for (const b of $$('[data-ir]')) b.classList.toggle('activa', b.dataset.ir === vista);
   history.replaceState(null, '', '#' + vista);
-  ({ hoy: renderHoy, nevera: renderNevera, recetas: renderRecetas, perfil: renderPerfil })[vista]();
+  ({ hoy: renderHoy, nevera: renderNevera, recetas: renderRecetas, progreso: renderProgreso, perfil: renderPerfil })[vista]();
   scrollTo(0, 0);
 }
 
@@ -242,9 +244,12 @@ function renderNevera() {
     : vacio('Tu nevera está vacía. Escanea una etiqueta o haz una foto a un producto para empezar.');
 }
 
+const recetaManual = () => $('[name="modo-receta"]:checked').value === 'manual';
 function renderRecetas() {
-  const r = restante();
-  $('#recetas-margen').textContent = `Te quedan ${fmt(r.kcal)} kcal y ${r.proteina} g de proteína hoy.`;
+  const r = restante(), manual = recetaManual();
+  $('#macros-receta').hidden = !manual;
+  $('#recetas-margen').hidden = manual;
+  $('#recetas-margen').textContent = `Te faltan hoy ${fmt(r.kcal)} kcal, ${r.proteina} g de proteína, ${r.carbos} g de carbohidratos y ${r.grasas} g de grasa.`;
   $('#lista-recetas').innerHTML = S.recetas.length
     ? S.recetas.map((x, i) => {
       const tengo = x.ingredientes.filter((g) => g.enNevera);
@@ -276,7 +281,7 @@ function renderPerfil() {
   renderEntrenos();
   renderGrasaFila();
   renderCuenta();
-  previewObjetivo(true);
+  previewObjetivo();
 }
 // Debajo de «API key»: qué IA se va a usar según cómo empieza la clave.
 function mostrarProveedor() {
@@ -338,7 +343,7 @@ const pasosGrasa = (sexo) => [
 ];
 const resultadoGrasa = () => grasaNavy({ ...med, cuello: num(med.cuello), cintura: num(med.cintura), cadera: num(med.cadera) });
 function abrirGrasa() {
-  const p = leerPerfil();
+  const p = leerPerfil().altura ? leerPerfil() : { ...S.perfil }; // desde Progreso el formulario de Perfil puede estar vacío
   if (!p.altura || !p.peso) return toast('Pon primero tu altura y tu peso');
   med = { paso: 0, sexo: p.sexo, altura: p.altura, peso: p.peso, cuello: '', cintura: '', cadera: '' };
   pintarGrasa();
@@ -399,7 +404,8 @@ function guardarGrasa() {
   if (!guardar()) return;
   $('#dlg-grasa').close();
   renderGrasaFila();
-  previewObjetivo(true);
+  previewObjetivo();
+  if ($('#progreso').classList.contains('activa')) renderProgreso();
   estadoMascota('salta');
   toast(`% de grasa guardado: ${dec(g)} %`);
 }
@@ -488,7 +494,50 @@ function renderProyeccion(p) {
         <small><span class="mus">${kg(f.musculo)} músculo</span> · <span class="gra">${kg(f.grasa)} grasa</span>${p.grasa
           ? ` · ${dec((((p.peso * p.grasa) / 100 + f.grasa) / f.peso) * 100)} %` : ''}</small></div>`).join('');
 }
-function previewObjetivo(animar = false) {
+// ---------- Progreso ----------
+const nombreDia = (f) => (f === hoy() ? 'Hoy' : diasEntre(f, hoy()) === 1 ? 'Ayer'
+  : new Date(`${f}T12:00`).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' }));
+const kcalSigno = (b) => `${b > 0 ? '+' : b < 0 ? '−' : ''}${fmt(Math.abs(b))}`;
+function renderProgreso() {
+  if (!S.perfil) {
+    $('#semana').innerHTML = vacio('Configura tu objetivo en Perfil para ver tu progreso.');
+    $('#grafica-dias').innerHTML = $('#historial').innerHTML = $('#progreso-real').innerHTML = $('#proyeccion').innerHTML = '';
+    return;
+  }
+  const p = S.perfil, h = historial(p, S, hoy()), r = resumenSemana(h), bien = (b) => (balanceBueno(p.objetivo, b) ? 'bien' : 'mal');
+  $('#semana').innerHTML = r
+    ? `<div class="tarjeta resumen-semana aparece">
+        <div><b>${fmt(r.comidas)}</b><small>kcal comidas al día</small></div>
+        <div><b>${fmt(r.quemadas)}</b><small>kcal quemadas al día</small></div>
+        <div><b class="${bien(r.balance)}">${kcalSigno(r.balance)}</b><small>balance · ≈ ${kg(r.kg)}</small></div>
+      </div><p class="nota">Media de ${r.dias} día${r.dias > 1 ? 's' : ''} con comidas registradas.</p>`
+    : vacio('Registra lo que comes y aquí verás tu semana.');
+
+  // Barras de 14 días: comidas (verde si van con tu objetivo, naranja si no) y una raya con lo quemado.
+  const d14 = h.slice(0, 14).reverse(), W = 320, H = 120, paso = W / Math.max(d14.length, 7);
+  const max = Math.max(1, ...d14.flatMap((d) => [d.comidas || 0, d.quemadas])) * 1.1, y = (v) => H - (v / max) * H;
+  $('#grafica-dias').hidden = !d14.length;
+  $('#grafica-dias').innerHTML = `<svg class="barras-dias" viewBox="0 0 ${W} ${H + 18}" role="img" aria-label="Kcal comidas y quemadas de los últimos días">
+      ${d14.map((d, i) => {
+        const x = i * paso + paso * 0.2, w = paso * 0.6;
+        return `${d.comidas != null ? `<rect class="${bien(d.balance)}" style="--i:${i}" x="${x}" y="${y(d.comidas)}" width="${w}" height="${H - y(d.comidas)}" rx="3"/>` : ''}
+          <line class="gasto" x1="${x - 2}" x2="${x + w + 2}" y1="${y(d.quemadas)}" y2="${y(d.quemadas)}"/>
+          <text x="${x + w / 2}" y="${H + 14}">${+d.fecha.slice(8)}</text>`;
+      }).join('')}</svg>
+    <div class="leyenda"><span><i style="background:var(--lima)"></i>Comidas</span><span><i style="background:#fff"></i>Quemadas</span><span><i style="background:var(--naranja)"></i>Fuera de objetivo</span></div>`;
+
+  $('#historial').innerHTML = h.map((d, i) => `<div class="fila dia aparece" style="--i:${Math.min(i, 10)}">
+      <div><b>${nombreDia(d.fecha)}</b>
+        <small>${d.comidas != null ? `${fmt(d.comidas)} comidas · ${fmt(d.quemadas)} quemadas` : `Sin comidas · ${fmt(d.quemadas)} quemadas`}${d.entreno ? ` · 💪 ${fmt(d.entreno)}` : ''}</small></div>
+      <div class="dia-der"><b class="${d.balance == null ? '' : bien(d.balance)}">${d.balance == null ? '—' : `${kcalSigno(d.balance)} kcal`}</b>
+        <small>${dec(d.peso)} kg${d.pesado ? ' · pesado' : ''}</small></div></div>`).join('')
+    || vacio('Aún no hay días registrados.');
+
+  renderProyeccion(p);
+  renderProgresoReal(p, true);
+}
+
+function previewObjetivo() {
   const p = leerPerfil();
   const f = $('#form-perfil'), ok = p.altura && p.peso && p.edad;
   f.reposo.placeholder = ok ? `auto: ${fmt(bmr(p))}` : 'auto';
@@ -496,7 +545,7 @@ function previewObjetivo(animar = false) {
   $('#ajuste-label').textContent = p.objetivo === 'superavit' ? 'Superávit diario' : 'Déficit diario';
   if (!ok) {
     $('#obj-kcal').textContent = '–'; $('#obj-macros').textContent = 'Rellena altura, peso y edad';
-    $('#obj-entrenos').textContent = $('#obj-nota').textContent = $('#proyeccion').innerHTML = '';
+    $('#obj-entrenos').textContent = $('#obj-nota').textContent = '';
     return;
   }
   const o = objetivos(p), rec = recomendado(p.objetivo, gastoBase(p), p.peso), aj = Math.abs(ajusteDiario(p));
@@ -515,8 +564,6 @@ function previewObjetivo(animar = false) {
   const consejo = p.objetivo === 'mantener' ? '' : aj === rec ? ' Es lo recomendado para priorizar el músculo.' : ` Para priorizar el músculo se recomiendan ${rec} kcal.`;
   $('#obj-nota').textContent = [base + consejo, ...avisos].join(' ');
   $('#obj-nota').classList.toggle('aviso', avisos.length > 0);
-  renderProyeccion(p);
-  renderProgresoReal(p, animar);
   contar($('#obj-kcal'), o.kcal);
   $('#obj-macros').textContent = `Proteína ${o.proteina} g · Carbohidratos ${o.carbos} g · Grasas ${o.grasas} g`;
   $('#obj-entrenos').textContent = S.entrenos.map((x) => `Días de ${x.nombre.toLowerCase()}: ${fmt(objetivos(p, x.kcal).kcal)} kcal`).join(' · ');
@@ -652,9 +699,14 @@ async function escanear(file) {
 
 async function sugerir() {
   if (!S.nevera.length) return toast('Añade alimentos a la nevera primero');
+  const manual = recetaManual();
+  const objetivo = manual
+    ? Object.fromEntries(['kcal', 'proteina', 'carbos', 'grasas'].map((k) => [k, Math.min(Math.round(num($(`#mr-${k}`).value)), k === 'kcal' ? 4000 : 400)]))
+    : restante();
+  if (manual && !Object.values(objetivo).some((v) => v > 0)) return toast('Pon al menos las calorías o algún macro');
   try {
     cargando(true, FRASES.receta);
-    const { recetas } = await sugerirRecetas(S.nevera, restante());
+    const { recetas } = await sugerirRecetas(S.nevera, objetivo, manual);
     S.recetas = recetas.map((x) => ({
       nombre: String(x.nombre), emoji: String(x.emoji).slice(0, 8), minutos: Math.round(num(x.minutos)),
       kcal: Math.round(num(x.kcal)), proteina: Math.round(num(x.proteina)), carbos: Math.round(num(x.carbos)), grasas: Math.round(num(x.grasas)),
@@ -728,7 +780,7 @@ document.addEventListener('click', (e) => {
   else if (d.calibrar !== undefined) {
     S.perfil.correccion = +d.calibrar;
     if (!guardar()) return;
-    previewObjetivo(true);
+    renderProgreso();
     estadoMascota('salta');
     toast(+d.calibrar ? 'Calorías ajustadas a tu gasto real ✓' : 'Corrección quitada');
   } else if (d.nuevoEntreno !== undefined) abrirEntreno();
@@ -744,6 +796,9 @@ document.addEventListener('click', (e) => {
   }
 });
 
+document.addEventListener('change', (e) => {
+  if (e.target.name === 'modo-receta') renderRecetas();
+});
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'peso-input') { e.preventDefault(); guardarPeso(); }
   if (e.key === 'Enter' && e.target.id === 'med-input') { e.preventDefault(); moverPaso(1); }
@@ -888,5 +943,5 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
 const inicial = location.hash.slice(1);
 if (!S.perfil) { ir('perfil'); setTimeout(() => toast('¡Hola! Soy Ronis 👋 Cuéntame un poco de ti'), 500); }
 else if (S.perfil.pasos == null) { ir('perfil'); setTimeout(() => toast('Añade tu media de pasos diarios para ajustar tus calorías'), 500); }
-else ir(['hoy', 'nevera', 'recetas', 'perfil'].includes(inicial) ? inicial : 'hoy');
+else ir(['hoy', 'nevera', 'recetas', 'progreso', 'perfil'].includes(inicial) ? inicial : 'hoy');
 iniciarNube();

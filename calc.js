@@ -148,6 +148,37 @@ export function calibrar(p, pesos, comidas, entrenos, hoy) {
   };
 }
 
+// ---------- Historial diario ----------
+// Un día por fila, del más reciente al más antiguo, desde el primer día con datos (máximo n días).
+// El peso de cada día es el último pesaje hasta esa fecha: no cambia hasta que se registra otro.
+// shortcut: las kcal quemadas usan el perfil actual (con el peso de ese día); si cambias reposo o pasos, cambian también los días pasados.
+export function historial(p, { dias = {}, hechos = {}, pesos = {} }, hoy, n = 30) {
+  const fechas = [...Object.keys(dias), ...Object.keys(hechos), ...Object.keys(pesos)].filter((f) => f <= hoy).sort();
+  if (!fechas.length) return [];
+  const pesados = Object.keys(pesos).sort();
+  return Array.from({ length: Math.min(diasEntre(fechas[0], hoy), n - 1) + 1 }, (_, i) => {
+    const fecha = new Date(Date.parse(hoy) - i * DIA).toISOString().slice(0, 10);
+    const ultima = pesados.filter((f) => f <= fecha).at(-1);
+    const peso = ultima ? pesos[ultima] : p.peso;
+    const comidas = dias[fecha]?.length ? Math.round(sumar(dias[fecha]).kcal) : null;
+    const entreno = (hechos[fecha] || []).reduce((s, h) => s + h.kcal, 0);
+    const quemadas = Math.round(gastoBase({ ...p, peso }) + entreno);
+    return { fecha, comidas, quemadas, entreno, balance: comidas == null ? null : comidas - quemadas, peso, pesado: ultima === fecha };
+  });
+}
+
+// Medias de los últimos 7 días con comidas registradas y balance acumulado (kg ≈ balance / 7.700).
+export function resumenSemana(h) {
+  const d = h.slice(0, 7).filter((x) => x.comidas != null);
+  if (!d.length) return null;
+  const media = (k) => Math.round(d.reduce((s, x) => s + x[k], 0) / d.length);
+  const balance = d.reduce((s, x) => s + x.balance, 0);
+  return { dias: d.length, comidas: media('comidas'), quemadas: media('quemadas'), balance, kg: balance / KCAL_KG };
+}
+
+// ¿Ese balance va en la dirección del objetivo? (mantener: ±200 kcal)
+export const balanceBueno = (objetivo, b) => (objetivo === 'deficit' ? b <= 0 : objetivo === 'superavit' ? b >= 0 : Math.abs(b) <= 200);
+
 // items: [{ food: valores por 100 g, gramos }]; el aceite cuenta como grasa pura (9 kcal/g).
 export function nutrientes(items, aceite = 0) {
   const t = CERO();

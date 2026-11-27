@@ -51,8 +51,36 @@
       <h1>Recetas</h1>
       <button class="pill" data-sugerir><span class="pill-cara" data-mascota="cabeza"></span>Sugerir receta</button>
     </header>
+    <div class="seg dos" role="radiogroup" aria-label="Macros de la receta">
+      <label><input type="radio" name="modo-receta" value="restante" checked>Lo que me falta</label>
+      <label><input type="radio" name="modo-receta" value="manual">Elegir macros</label>
+    </div>
     <p class="sub" id="recetas-margen"></p>
+    <div id="macros-receta" hidden>
+      <div class="tarjeta lista campos">
+        <label class="fila"><span class="ico" style="--c:#ff453a" data-icon="llama"></span><b>Calorías</b><input id="mr-kcal" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="Opcional"><em>kcal</em></label>
+        <label class="fila"><span class="ico" style="--c:#bf5af2" data-icon="pesa"></span><b>Proteína</b><input id="mr-proteina" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="Opcional"><em>g</em></label>
+        <label class="fila"><span class="ico" style="--c:#30d158" data-icon="hoja"></span><b>Carbohidratos</b><input id="mr-carbos" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="Opcional"><em>g</em></label>
+        <label class="fila"><span class="ico" style="--c:#ff9f0a" data-icon="gota"></span><b>Grasas</b><input id="mr-grasas" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="Opcional"><em>g</em></label>
+      </div>
+      <p class="nota">Para una sola comida. Deja vacío lo que te dé igual y pulsa «Sugerir receta».</p>
+    </div>
     <div id="lista-recetas"></div>
+  </section>
+
+  <section class="vista" id="progreso">
+    <header class="cab"><h1>Progreso</h1></header>
+    <p class="cab-seccion">Últimos 7 días</p>
+    <div id="semana"></div>
+    <div class="tarjeta" id="grafica-dias"></div>
+    <p class="cab-seccion">Día a día</p>
+    <div class="tarjeta lista" id="historial"></div>
+    <p class="nota">Quemadas = tu gasto del día (reposo, digestión y pasos) más los entrenos que marcaste. El peso se mantiene hasta que registras otro en «Peso de hoy».</p>
+    <h2 class="titulo">Tu progreso real</h2>
+    <div class="tarjeta progreso-real" id="progreso-real"></div>
+    <h2 class="titulo">Tu progreso estimado</h2>
+    <div class="tarjeta proyeccion" id="proyeccion"></div>
+    <p class="nota">Con tus días de gimnasio y la proteína indicada. Es una guía: el cuerpo se adapta, así que revisa tu peso cada 2–3 semanas.</p>
   </section>
 
   <section class="vista" id="perfil">
@@ -104,11 +132,6 @@
         <small id="obj-macros"></small>
         <small id="obj-entrenos"></small>
       </div>
-      <h2 class="titulo">Tu progreso real</h2>
-      <div class="tarjeta progreso-real" id="progreso-real"></div>
-      <h2 class="titulo">Tu progreso estimado</h2>
-      <div class="tarjeta proyeccion" id="proyeccion"></div>
-      <p class="nota">Con tus días de gimnasio y la proteína indicada. Es una guía: el cuerpo se adapta, así que revisa tu peso cada 2–3 semanas.</p>
       <p class="cab-seccion">Inteligencia artificial</p>
       <div class="tarjeta lista campos">
         <label class="fila"><span class="ico" style="--c:#8e8e93" data-icon="llave"></span><div><b>API key</b><small id="ia-proveedor">Sin clave</small></div><input name="key" type="password" autocomplete="off" autocapitalize="none" placeholder="Pega tu clave" spellcheck="false"></label>
@@ -124,6 +147,7 @@
   <button data-ir="hoy" data-icon="casa">Hoy</button>
   <button data-ir="nevera" data-icon="nevera">Nevera</button>
   <button data-ir="recetas" data-icon="gorro">Recetas</button>
+  <button data-ir="progreso" data-icon="grafica">Progreso</button>
   <button data-ir="perfil" data-icon="usuario">Perfil</button>
 </nav>
 

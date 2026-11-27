@@ -1,6 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bmr, objetivos, nutrientes, sumar, kcalPasos, kcalEntreno, proyeccion, tendencia, pendiente, calibrar, grasaNavy, rangoGrasa } from './calc.js';
+import { bmr, objetivos, nutrientes, sumar, kcalPasos, kcalEntreno, proyeccion, tendencia, pendiente, calibrar, grasaNavy, rangoGrasa, historial, resumenSemana, balanceBueno } from './calc.js';
+
+test('historial diario: comidas, quemadas y peso que se mantiene hasta el siguiente pesaje', () => {
+  const p = { peso: 80, altura: 175, edad: 30, sexo: 'h', reposo: 1750, pasos: 8000, objetivo: 'deficit' }; // gasto base 2245
+  const datos = {
+    dias: { '2026-11-25': [{ kcal: 1800 }], '2026-11-27': [{ kcal: 1500 }, { kcal: 600 }] },
+    hechos: { '2026-11-27': [{ kcal: 544 }] },
+    pesos: { '2026-11-25': 79.5 },
+  };
+  const h = historial(p, datos, '2026-11-28');
+  assert.deepEqual(h.map((d) => d.fecha), ['2026-11-28', '2026-11-27', '2026-11-26', '2026-11-25']);
+  assert.deepEqual(h.map((d) => d.peso), [79.5, 79.5, 79.5, 79.5]); // sin pesajes nuevos, el peso se mantiene
+  assert.deepEqual(h.map((d) => d.pesado), [false, false, false, true]);
+  assert.equal(h[0].comidas, null); // hoy sin comidas → sin balance
+  assert.equal(h[0].balance, null);
+  const gasto = Math.round(1750 * 1.1 + 8000 * 79.5 * 0.0005); // con el peso de ese día
+  assert.deepEqual([h[1].comidas, h[1].quemadas, h[1].balance], [2100, gasto + 544, 2100 - gasto - 544]);
+  assert.equal(h[3].balance, 1800 - gasto);
+  assert.equal(historial(p, {}, '2026-11-28').length, 0);
+  assert.equal(historial(p, { pesos: { '2026-01-01': 80 } }, '2026-11-28', 30).length, 30); // máximo n días
+
+  const r = resumenSemana(h);
+  assert.equal(r.dias, 2);
+  assert.equal(r.balance, h[1].balance + h[3].balance);
+  assert.equal(r.comidas, 1950);
+  assert.equal(resumenSemana([]), null);
+
+  assert.ok(balanceBueno('deficit', -300) && !balanceBueno('deficit', 100));
+  assert.ok(balanceBueno('superavit', 250) && !balanceBueno('superavit', -50));
+  assert.ok(balanceBueno('mantener', 150) && !balanceBueno('mantener', -400));
+});
 
 test('% de grasa (Marina de EE. UU.) y gasto en reposo con masa magra', () => {
   assert.equal(grasaNavy({ sexo: 'h', altura: 175, cuello: 38, cintura: 85 }), 16.9);

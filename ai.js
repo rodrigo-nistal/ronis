@@ -95,11 +95,16 @@ kcal en kcal; proteina, carbos y grasas en gramos.` },
   ], ALIMENTO);
 }
 
-export function sugerirRecetas(nevera, r) {
+// r: kcal y macros objetivo. manual = los ha elegido el usuario (0 = sin preferencia); si no, es lo que le falta hoy.
+export function sugerirRecetas(nevera, r, manual = false) {
   const lista = nevera.map((a) => `- id=${a.id} | ${a.nombre} | por 100 g: ${a.kcal} kcal, P ${a.proteina} g, C ${a.carbos} g, G ${a.grasas} g`).join('\n');
-  const margen = r.kcal > 0
-    ? `Le quedan hoy ${r.kcal} kcal, ${r.proteina} g de proteína, ${r.carbos} g de carbohidratos y ${r.grasas} g de grasa. Cada receta es una sola comida y debe caber en ese margen.`
-    : 'Ya ha cubierto sus calorías de hoy: propone opciones ligeras y ricas en proteína.';
+  const pide = [r.kcal && `${r.kcal} kcal`, r.proteina && `${r.proteina} g de proteína`, r.carbos && `${r.carbos} g de carbohidratos`, r.grasas && `${r.grasas} g de grasa`]
+    .filter(Boolean).join(', ');
+  const margen = manual
+    ? `Quiere recetas para una comida con unos ${pide}. Ajusta los gramos para acercarte lo más posible a esos valores; lo que no indica, decídelo tú con sentido.`
+    : r.kcal > 0
+      ? `Le faltan hoy ${pide}. Cada receta es una sola comida que debe completar lo que le falta: acércate lo más posible a esos valores sin pasarte, empezando por la proteína.`
+      : 'Ya ha cubierto sus calorías de hoy: propone opciones ligeras y ricas en proteína.';
   return pedir([{ type: 'text', text: `Eres el chef de la app de nutrición Ronis. Propón 3 recetas en español usando sobre todo estos alimentos de la nevera del usuario:
 ${lista}
 
