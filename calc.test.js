@@ -57,6 +57,12 @@ test('proyección mes a mes de músculo y grasa', () => {
   assert.deepEqual([r2(vol[0].musculo), r2(vol[0].grasa)], [0.48, 0.38]);
   const novato = proyeccion({ ...p, objetivo: 'superavit', experiencia: 'principiante' });
   assert.ok(novato[0].musculo > vol[0].musculo && novato[0].grasa < vol[0].grasa);
+  // días de gimnasio: cuantos más (hasta 3), menos músculo se pierde y más se gana
+  const defPor = (fuerza) => proyeccion({ ...p, objetivo: 'deficit', fuerza })[0].musculo;
+  assert.ok(defPor(0) < defPor(1) && defPor(1) < defPor(2) && defPor(2) < defPor(3));
+  assert.equal(defPor(3), defPor(5)); // más de 3 días no protege más
+  assert.equal(r2(defPor(0)), r2(-1.714 * (0.0995 + 0.2)));
+  assert.equal(proyeccion({ ...p, objetivo: 'superavit', fuerza: 0 })[0].musculo, 0); // sin gimnasio, todo a grasa
   const recomp = proyeccion({ ...p, objetivo: 'mantener' });
   assert.equal(r2(recomp[0].peso), 80);
   assert.ok(recomp[0].musculo > 0 && recomp[0].grasa < 0);

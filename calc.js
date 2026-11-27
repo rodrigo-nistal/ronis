@@ -4,6 +4,9 @@ const PROTEINA = { deficit: 2.2, mantener: 2, superavit: 1.8 }; // g por kg de p
 // Músculo que se puede ganar al mes con buen entreno de fuerza, en fracción del peso (modelo de Alan Aragon).
 const MUSCULO_MES = { principiante: 0.01, intermedio: 0.006, avanzado: 0.003 };
 const KCAL_KG = 7700; // kcal por kg de peso corporal ganado o perdido
+// Estímulo de fuerza según los días de gimnasio a la semana (0 = nada, 1 = máximo). A partir de 3 días apenas mejora.
+const ESTIMULO = [0, 0.5, 0.85, 1];
+export const estimulo = (dias = 3) => ESTIMULO[Math.min(3, Math.max(0, Math.round(dias)))];
 // Aceite que se suele añadir (g) según la preparación; el usuario lo puede cambiar.
 export const PREPARACION = { crudo: 0, plancha: 5, horno: 5, airfryer: 0, cocido: 0, frito: 15 };
 // Intensidad típica (MET, Compendium of Physical Activities) de cada tipo de entrenamiento.
@@ -59,16 +62,17 @@ export function objetivos(p, extra = 0) {
   return { kcal, proteina, carbos, grasas };
 }
 
-// Cambio acumulado de músculo y grasa (kg) mes a mes, con entreno de fuerza y la proteína indicada.
+// Cambio acumulado de músculo y grasa (kg) mes a mes, con la proteína indicada y p.fuerza días de gimnasio por semana.
 // shortcut: modelo lineal que ignora la adaptación del metabolismo; vale como guía, revisar el peso real cada 2-3 semanas.
 export function proyeccion(p, meses = 6) {
-  const aj = ajusteDiario(p), total = (Math.abs(aj) * 30) / KCAL_KG;
-  const tope = p.peso * MUSCULO_MES[p.experiencia || 'intermedio'];
+  const aj = ajusteDiario(p), total = (Math.abs(aj) * 30) / KCAL_KG, s = estimulo(p.fuerza);
+  const tope = p.peso * MUSCULO_MES[p.experiencia || 'intermedio'] * s; // sin estímulo de fuerza no se gana músculo
   let musculo, grasa;
   if (aj < 0) {
     const ritmo = (total / 4.3 / p.peso) * 100; // % del peso perdido por semana
-    let parteMusculo = Math.min(0.4, Math.max(0.05, 0.3 * ritmo - 0.05)); // cuanto más rápido, más músculo se pierde
-    if (p.experiencia === 'principiante') parteMusculo = Math.max(0, parteMusculo - 0.1);
+    // cuanto más rápido, más músculo se pierde; sin fuerza, ~20 % más del peso perdido es músculo
+    let parteMusculo = Math.min(0.4, Math.max(0.05, 0.3 * ritmo - 0.05)) + 0.2 * (1 - s);
+    if (p.experiencia === 'principiante') parteMusculo = Math.max(0, parteMusculo - 0.1 * s);
     musculo = -total * parteMusculo;
     grasa = -total * (1 - parteMusculo);
   } else if (aj > 0) {

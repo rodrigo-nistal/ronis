@@ -200,6 +200,7 @@ function renderPerfil() {
   const f = $('#form-perfil'), p = S.perfil || {};
   for (const k of ['nombre', 'altura', 'peso', 'edad', 'sexo', 'reposo', 'ajuste', 'experiencia']) if (p[k] != null) f[k].value = p[k] || '';
   f.pasos.value = p.pasos ?? '';
+  f.fuerza.value = p.fuerza ?? 3;
   if (p.objetivo) f.querySelector(`[value="${p.objetivo}"]`).checked = true;
   f.key.value = localStorage.getItem('ronis-key') || '';
   $('#perfil-nombre').textContent = p.nombre || 'Ronis';
@@ -256,7 +257,7 @@ function leerPerfil() {
   return {
     nombre: f.nombre.value.trim(), altura: num(f.altura.value), peso: num(f.peso.value), edad: num(f.edad.value),
     sexo: f.sexo.value, reposo: num(f.reposo.value), pasos: num(f.pasos.value), objetivo: f.objetivo.value,
-    ajuste: num(f.ajuste.value), experiencia: f.experiencia.value, correccion: S.perfil?.correccion || 0,
+    ajuste: num(f.ajuste.value), experiencia: f.experiencia.value, fuerza: num(f.fuerza.value), correccion: S.perfil?.correccion || 0,
   };
 }
 const kg = (v) => {
@@ -266,7 +267,14 @@ const kg = (v) => {
 function renderProyeccion(p) {
   const filas = proyeccion(p, 6);
   const max = Math.max(0.01, ...filas.flatMap((f) => [Math.abs(f.musculo), Math.abs(f.grasa)]));
-  $('#proyeccion').innerHTML = `<div class="proy-cab"><div><b>${kg(filas[0].musculo)}</b><small>músculo al mes</small></div><div><b>${kg(filas[0].grasa)}</b><small>grasa al mes</small></div></div>`
+  // Lo que cambia el gimnasio: compara con 0 días (o con 3 si ahora no vas).
+  const otro = p.fuerza > 0 ? 0 : 3, alt = proyeccion({ ...p, fuerza: otro }, 1)[0];
+  const efecto = p.fuerza >= 3 ? `Con ${p.fuerza} días de gimnasio a la semana proteges tu músculo al máximo.`
+    : p.fuerza > 0 ? `Con ${p.fuerza} día${p.fuerza > 1 ? 's' : ''} de gimnasio proteges parte de tu músculo; con 3 lo protegerías al máximo.`
+      : '⚠️ Sin entreno de fuerza pierdes más músculo y no ganas nada.';
+  const compara = `${otro ? 'Yendo 3 días' : 'Sin gimnasio'} serían <span class="mus">${kg(alt.musculo)} de músculo</span> y <span class="gra">${kg(alt.grasa)} de grasa</span> al mes.`;
+  $('#proyeccion').innerHTML = `<div class="proy-cab"><div><b>${kg(filas[0].musculo)}</b><small>músculo al mes</small></div><div><b>${kg(filas[0].grasa)}</b><small>grasa al mes</small></div></div>
+    <p class="nota-int">${efecto} ${compara}</p>`
     + filas.map((f) => `<div class="proy-fila"><span>Mes ${f.mes}</span>
         <div class="barras"><i class="m" style="--w:${(Math.abs(f.musculo) / max) * 100}%"></i><i class="g" style="--w:${(Math.abs(f.grasa) / max) * 100}%"></i></div>
         <b>${f.peso.toFixed(1).replace('.', ',')} kg</b>
