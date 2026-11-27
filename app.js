@@ -3,6 +3,7 @@ import {
   tendencia, calibrar, diasEntre, grasaNavy, rangoGrasa, RANGOS_GRASA, PREPARACION, ENTRENOS,
 } from './calc.js';
 import { analizarFoto, sugerirRecetas, mensajeError } from './ai.js';
+import { nubeConfigurada, usuario, entrar, crearCuenta, salir, bajar, subir, mensajeNube } from './nube.js';
 import { mascota, cinta } from './mascota.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -10,7 +11,11 @@ const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const hoy = () => new Date().toLocaleDateString('sv'); // YYYY-MM-DD local
 const uid = () => crypto.randomUUID();
 const fmt = (n) => new Intl.NumberFormat('es', { useGrouping: 'always' }).format(n);
-const num = (v) => Math.max(0, Number.isFinite(+v) ? +v : 0);
+// Acepta coma decimal: el teclado de iOS en español escribe "79,6".
+const num = (v) => { const n = +String(v ?? '').trim().replace(',', '.'); return Math.max(0, Number.isFinite(n) ? n : 0); };
+// Barra superior de las hojas al estilo iOS: «Cancelar» a la izquierda y el título centrado.
+const cabHoja = (titulo) => `<span class="asa"></span><header class="nav-hoja"><button type="button" class="nav-btn" data-cerrar>Cancelar</button><h2>${titulo}</h2><span></span></header>`;
+const ico = (color, svg) => `<span class="ico" style="--c:${color}">${svg}</span>`;
 const r1 = (v) => Math.round(num(v) * 10) / 10;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const tono = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
@@ -57,10 +62,69 @@ const FRASES = {
 
 // ---------- Estado ----------
 // shortcut: todo va en localStorage (~5 MB) con fotos en miniatura; pasar a IndexedDB si la nevera supera ~100 alimentos.
-const S = Object.assign({ perfil: null, nevera: [], dias: {}, favoritas: [], recetas: [], entrenos: [], hechos: {}, pesos: {}, medidas: {} }, JSON.parse(localStorage.getItem('ronis') || '{}'));
+const VACIO = () => ({ perfil: null, nevera: [], dias: {}, favoritas: [], recetas: [], entrenos: [], hechos: {}, pesos: {}, medidas: {} });
+const S = Object.assign(VACIO(), JSON.parse(localStorage.getItem('ronis') || '{}'));
 function guardar() {
-  try { localStorage.setItem('ronis', JSON.stringify(S)); return true; }
-  catch { toast('No queda espacio para guardar. Borra algún alimento de la nevera.'); return false; }
+  try {
+    localStorage.setItem('ronis', JSON.stringify(S));
+    localStorage.setItem('ronis-actualizado', new Date().toISOString());
+  } catch { toast('No queda espacio para guardar. Borra algún alimento de la nevera.'); return false; }
+  programarSubida();
+  return true;
+}
+
+// ---------- Cuenta en la nube ----------
+let cuenta = null, estadoNube = '', subidaT;
+function programarSubida() {
+  if (!cuenta) return;
+  clearTimeout(subidaT);
+  estadoNube = 'Guardando…';
+  renderCuenta();
+  subidaT = setTimeout(subirAhora, 1500); // agrupa varios cambios seguidos en una sola subida
+}
+async function subirAhora() {
+  try {
+    await subir(S, localStorage.getItem('ronis-actualizado') || new Date().toISOString());
+    estadoNube = `Guardado en la nube a las ${new Date().toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit' })}`;
+  } catch {
+    estadoNube = navigator.onLine ? 'No se pudo guardar en la nube' : 'Sin conexión: se subirá al volver internet';
+  }
+  renderCuenta();
+}
+addEventListener('online', () => { if (cuenta) subirAhora(); });
+function reemplazarEstado(nuevo, fecha) {
+  for (const k of Object.keys(S)) delete S[k];
+  Object.assign(S, VACIO(), nuevo);
+  localStorage.setItem('ronis', JSON.stringify(S));
+  localStorage.setItem('ronis-actualizado', fecha);
+  ir($('.vista.activa')?.id || 'hoy');
+}
+// Gana la copia más reciente. Al entrar en un dispositivo que ya tiene datos, pregunta cuál conservar.
+// shortcut: sin fusión por campos; si se edita en dos dispositivos sin conexión, gana el último que sube.
+async function sincronizar(alEntrar) {
+  const remoto = await bajar();
+  if (!remoto) return subirAhora();
+  const tR = Date.parse(remoto.actualizado), tL = Date.parse(localStorage.getItem('ronis-actualizado')) || 0;
+  if (tR === tL) { estadoNube = 'Sincronizado'; return renderCuenta(); }
+  const hayLocal = Boolean(S.perfil) || S.nevera.length > 0;
+  if (alEntrar && hayLocal) {
+    const cuando = new Date(tR).toLocaleString('es', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    if (!confirm(`Tu cuenta ya tiene datos (guardados el ${cuando}).\n\nAceptar: usar los datos de tu cuenta.\nCancelar: sustituirlos por los de este dispositivo.`)) return subirAhora();
+  } else if (tL > tR) return subirAhora();
+  reemplazarEstado(remoto.estado, remoto.actualizado);
+  estadoNube = 'Datos descargados de tu cuenta';
+  renderCuenta();
+}
+async function iniciarNube() {
+  if (!nubeConfigurada()) return;
+  try {
+    cuenta = await usuario();
+    renderCuenta();
+    if (cuenta) await sincronizar(false);
+  } catch (e) {
+    estadoNube = mensajeNube(e);
+    renderCuenta();
+  }
 }
 const alimento = (id) => S.nevera.find((a) => a.id === id);
 const comidasHoy = () => S.dias[hoy()] || [];
@@ -139,14 +203,17 @@ function renderHoy() {
   const o = meta(), comidas = comidasHoy(), t = sumar(comidas), rest = o.kcal - t.kcal;
   $('#hoy-nombre').textContent = S.perfil?.nombre || 'Ronis';
   $('#hoy-fecha').textContent = new Date().toLocaleDateString('es', { weekday: 'long', day: 'numeric', month: 'long' });
-  contar($('#kcal-rest'), Math.abs(rest));
-  $('#kcal-label').textContent = rest >= 0 ? 'kcal restantes' : 'kcal de más';
+  if (S.perfil) contar($('#kcal-rest'), Math.abs(rest));
+  else $('#kcal-rest').textContent = '—'; // sin perfil no hay objetivo real: no inventamos 2.000 kcal
+  $('#kcal-label').textContent = !S.perfil ? 'sin objetivo' : rest >= 0 ? 'kcal restantes' : 'kcal de más';
   const anillo = $('#anillo');
   anillo.style.strokeDashoffset = 100 - Math.min(100, (t.kcal / o.kcal) * 100);
   anillo.classList.toggle('pasado', rest < 0);
   anillo.classList.toggle('cero', t.kcal === 0);
   const extra = kcalEntrenoHoy();
-  $('#kcal-resumen').textContent = `${fmt(t.kcal)} de ${fmt(o.kcal)} kcal${extra ? ` · incluye ${fmt(extra)} de entreno` : ''}`;
+  $('#kcal-resumen').innerHTML = S.perfil
+    ? `${fmt(t.kcal)} de ${fmt(o.kcal)} kcal${extra ? ` · incluye ${fmt(extra)} de entreno` : ''}`
+    : '<button class="enlace" data-ir="perfil">Configura tu objetivo en Perfil →</button>';
   $('#entrenos-hoy').innerHTML = S.entrenos.length
     ? `<h3>¿Has entrenado hoy?</h3><div class="chips">${S.entrenos.map((x) => {
       const hecho = hechosHoy().some((h) => h.id === x.id);
@@ -155,10 +222,10 @@ function renderHoy() {
     : '<button class="enlace" data-ir="perfil">+ Añade tus entrenamientos en Perfil</button>';
   const pesoHoy = S.pesos[hoy()], serie = seriePesos();
   $('#peso-hoy').hidden = !S.perfil;
-  $('#peso-hoy').innerHTML = `<label class="fila">${ICON.bascula}<div><b>Peso de hoy</b>
+  $('#peso-hoy').innerHTML = `<label class="fila">${ico('#40c8e0', ICON.bascula)}<div><b>Peso de hoy</b>
       <small>${serie.length ? `Tendencia ${dec(serie.at(-1)[2])} kg` : 'En ayunas, después del baño'}</small></div>
-      <input id="peso-input" type="number" inputmode="decimal" step="0.1" min="30" max="300" placeholder="kg" value="${pesoHoy ?? ''}" aria-label="Peso de hoy en kg">
-      <button class="chip ${pesoHoy ? 'hecho' : ''}" data-guardar-peso>${pesoHoy ? '✓' : 'Guardar'}</button></label>`;
+      <span class="campo-num"><input id="peso-input" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0,0" value="${pesoHoy ? dec(pesoHoy) : ''}" aria-label="Peso de hoy en kg"><em>kg</em></span>
+      <button class="chip chip-peq ${pesoHoy ? 'hecho' : ''}" data-guardar-peso>${pesoHoy ? '✓' : 'Guardar'}</button></label>`;
   $('#macros').innerHTML = [['Proteína', 'proteina', 'p'], ['Carbohidratos', 'carbos', 'c'], ['Grasas', 'grasas', 'g']]
     .map(([n, k, c]) => `<div class="macro ${c}"><b>${n}</b><span>${t[k]} g / ${o[k]} g</span><i><em style="--w:${Math.min(100, (t[k] / o[k]) * 100)}%"></em></i></div>`).join('');
   $('#comidas').hidden = !comidas.length;
@@ -199,7 +266,7 @@ function renderRecetas() {
 
 function renderPerfil() {
   const f = $('#form-perfil'), p = S.perfil || {};
-  for (const k of ['nombre', 'altura', 'peso', 'edad', 'sexo', 'reposo', 'ajuste', 'experiencia']) if (p[k] != null) f[k].value = p[k] || '';
+  for (const k of ['nombre', 'altura', 'peso', 'edad', 'sexo', 'reposo', 'ajuste', 'experiencia']) if (p[k] != null) f[k].value = String(p[k] || '').replace('.', ',');
   f.pasos.value = p.pasos ?? '';
   f.fuerza.value = p.fuerza ?? 3;
   if (p.objetivo) f.querySelector(`[value="${p.objetivo}"]`).checked = true;
@@ -207,7 +274,42 @@ function renderPerfil() {
   $('#perfil-nombre').textContent = p.nombre || 'Ronis';
   renderEntrenos();
   renderGrasaFila();
+  renderCuenta();
   previewObjetivo(true);
+}
+function renderCuenta() {
+  $('#cuenta-seccion').hidden = !nubeConfigurada();
+  if (!nubeConfigurada()) return;
+  $('#cuenta').innerHTML = cuenta
+    ? `<div class="fila">${ico('#0a84ff', ICON.usuario)}<div><b>${esc(cuenta.email)}</b><small>${esc(estadoNube || 'Sincronizado')}</small></div></div>
+       <button type="button" class="fila boton-rojo" data-salir>Cerrar sesión</button>`
+    : `<button type="button" class="fila" data-abrir-login>${ico('#0a84ff', ICON.usuario)}<div><b>Iniciar sesión</b>
+         <small>${esc(estadoNube || 'Guarda tus datos en la nube y úsalos en todos tus dispositivos')}</small></div>${ICON.chevron}</button>`;
+}
+
+// ---------- Hoja de inicio de sesión ----------
+let modoLogin = 'entrar';
+function pintarLogin(email = '') {
+  const nueva = modoLogin === 'crear';
+  $('#dlg-login').innerHTML = `${cabHoja('Cuenta')}
+    <div class="mascota-guia peq">${mascota()}</div>
+    <p class="sub centro">${nueva ? 'Crea tu cuenta para guardar tus datos en la nube.' : 'Entra para tener tus datos en cualquier dispositivo.'}</p>
+    <div class="seg dos" role="radiogroup" aria-label="Tipo de acceso">
+      <label><input type="radio" name="modo-login" value="entrar" ${nueva ? '' : 'checked'}>Entrar</label>
+      <label><input type="radio" name="modo-login" value="crear" ${nueva ? 'checked' : ''}>Crear cuenta</label>
+    </div>
+    <form id="form-login" novalidate>
+      <div class="tarjeta lista campos">
+        <label class="fila"><b>Email</b><input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" enterkeyhint="next" placeholder="tu@email.com" value="${esc(email)}"></label>
+        <label class="fila"><b>Contraseña</b><input name="password" type="password" autocomplete="${nueva ? 'new-password' : 'current-password'}" enterkeyhint="go" placeholder="${nueva ? 'Mínimo 8 caracteres' : 'Obligatoria'}"></label>
+      </div>
+      <p class="nota">Solo tú puedes ver tus datos. La API key de Claude no se sube.</p>
+      <button class="btn-blanco">${nueva ? 'Crear cuenta' : 'Entrar'}</button>
+    </form>`;
+}
+function abrirLogin() {
+  pintarLogin();
+  $('#dlg-login').showModal();
 }
 const fechaCorta = (f) => new Date(`${f}T12:00`).toLocaleDateString('es', { day: 'numeric', month: 'short' });
 function renderGrasaFila() {
@@ -262,9 +364,9 @@ function pintarGrasa() {
       : resultadoHtml(g))
     : `<div class="mascota-guia">${mascota(false, p.y ? cinta(p.y, p.rx) : '')}</div><h2>${p.t}</h2>
       <ol class="instr">${p.txt.map((x) => `<li>${x}</li>`).join('')}</ol>
-      ${p.campo ? `<label class="tarjeta fila medida"><b>${p.t}</b><input id="med-input" type="number" inputmode="decimal" step="0.5" min="${p.min}" max="${p.max}" value="${med[p.campo]}" placeholder="0"><em>cm</em></label>` : ''}`;
+      ${p.campo ? `<label class="tarjeta lista campos medida"><span class="fila"><b>${p.t}</b><span class="campo-num grande"><input id="med-input" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" value="${med[p.campo]}" placeholder="0"><em>cm</em></span></span></label>` : ''}`;
   const siguiente = p.fin ? 'Guardar en mi perfil' : med.paso === 0 ? 'Empezar' : pasos[med.paso + 1].fin ? 'Ver resultado' : 'Siguiente';
-  $('#dlg-grasa').innerHTML = `<span class="asa"></span><button class="icono cerrar-hoja" data-cerrar aria-label="Cerrar">${ICON.cerrar}</button>
+  $('#dlg-grasa').innerHTML = `${cabHoja('% de grasa')}
     <div class="puntos-paso">${pasos.map((_, i) => `<i class="${i <= med.paso ? 'on' : ''} ${i === med.paso ? 'actual' : ''}"></i>`).join('')}</div>
     <div class="paso">${cuerpo}</div>
     <div class="botones-paso">${med.paso ? '<button class="btn-gris" data-paso="-1">Atrás</button>' : ''}
@@ -348,7 +450,7 @@ function renderEntrenos() {
   $('#lista-entrenos').innerHTML = S.entrenos.map((x, i) => `<div class="fila aparece" style="--i:${i}"><span class="emoji">${emoji(x)}</span>
       <div><b>${esc(x.nombre)}</b><small>${x.minutos} min</small></div><span>${x.kcal} kcal</span>
       <button type="button" class="icono" data-borrar-entreno="${x.id}" aria-label="Borrar ${esc(x.nombre)}">${ICON.cerrar}</button></div>`).join('')
-    + `<button type="button" class="fila anadir" data-nuevo-entreno>${ICON.mas}<div>Añadir entrenamiento</div></button>`;
+    + `<button type="button" class="fila anadir" data-nuevo-entreno><span class="mas-verde">${ICON.mas}</span><div>Añadir entrenamiento</div></button>`;
 }
 function leerPerfil() {
   const f = $('#form-perfil');
@@ -393,7 +495,8 @@ function previewObjetivo(animar = false) {
   }
   const o = objetivos(p), rec = recomendado(p.objetivo, gastoBase(p), p.peso), aj = Math.abs(ajusteDiario(p));
   f.ajuste.placeholder = `recom. ${rec}`;
-  Object.assign($('#ajuste-rango'), { max: p.objetivo === 'superavit' ? 800 : 1200, value: aj });
+  const rango = Object.assign($('#ajuste-rango'), { max: p.objetivo === 'superavit' ? 800 : 1200, value: aj });
+  rango.style.setProperty('--pct', `${((rango.value - rango.min) / (rango.max - rango.min)) * 100}%`); // relleno del deslizador
   const avisos = [];
   if (p.objetivo === 'deficit' && aj > p.peso * 11) avisos.push('⚠️ Déficit agresivo: perderás más músculo.');
   if (o.kcal < bmr(p)) avisos.push('⚠️ Comerías menos que tu metabolismo basal.');
@@ -424,14 +527,15 @@ function abrirEntreno() {
   $('#dlg-entreno').showModal();
 }
 function pintarEntreno() {
-  $('#dlg-entreno').innerHTML = `<span class="asa"></span><button class="icono cerrar-hoja" data-cerrar aria-label="Cerrar">${ICON.cerrar}</button>
-    <h2>Nuevo entrenamiento</h2>
+  $('#dlg-entreno').innerHTML = `${cabHoja('Nuevo entrenamiento')}
+    <p class="cab-seccion">Tipo</p>
     <div class="tipos">${Object.entries(ENTRENOS).map(([k, t]) => `<button class="chip" data-tipo="${k}" aria-pressed="${ent.tipo === k}">${t.emoji} ${t.nombre}</button>`).join('')}</div>
     <form id="form-entreno">
+      <p class="cab-seccion">Detalles</p>
       <div class="tarjeta lista campos">
-        <label class="fila"><b>Nombre</b><input name="nombre" value="${esc(ent.nombre)}" maxlength="30" required></label>
-        <label class="fila"><b>Duración</b><input name="minutos" type="number" inputmode="numeric" min="5" max="600" value="${ent.minutos}" required><em>min</em></label>
-        <label class="fila"><b>Calorías aprox.</b><input name="kcal" type="number" inputmode="numeric" min="0" max="5000" value="${kcalEnt()}" required><em>kcal</em></label>
+        <label class="fila"><b>Nombre</b><input name="nombre" value="${esc(ent.nombre)}" maxlength="30" placeholder="Obligatorio" enterkeyhint="next" required></label>
+        <label class="fila"><b>Duración</b><input name="minutos" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" value="${ent.minutos}" required><em>min</em></label>
+        <label class="fila"><b>Calorías aprox.</b><input name="kcal" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" value="${kcalEnt()}" required><em>kcal</em></label>
       </div>
       <p class="nota">Calculado con tu peso y la intensidad típica de cada deporte. Si tu reloj te da otro número, cámbialo.</p>
       <button class="btn-blanco">Guardar entrenamiento</button>
@@ -452,26 +556,27 @@ function abrirRegistro(base = {}) {
 }
 function pintarRegistro() {
   const d = $('#dlg-registro');
-  d.innerHTML = `<span class="asa"></span><button class="icono cerrar-hoja" data-cerrar aria-label="Cerrar">${ICON.cerrar}</button>
-    <h2>Registrar comida</h2>
-    ${S.favoritas.length ? `<div class="chips">${S.favoritas.map((f) => `<button class="chip" data-fav="${f.id}">${ICON.marcador}${esc(f.nombre)}</button>`).join('')}</div>` : ''}
-    <div class="cab-reg">${foto(alimento(reg.ingredientes[0]?.id))}<input id="reg-nombre" maxlength="60" placeholder="${esc(nombreAuto())}" value="${esc(reg.nombre)}" aria-label="Nombre de la comida"></div>
-    <div class="tarjeta lista">
+  d.innerHTML = `${cabHoja('Registrar comida')}
+    ${S.favoritas.length ? `<p class="cab-seccion">Favoritas</p><div class="chips">${S.favoritas.map((f) => `<button class="chip" data-fav="${f.id}">${ICON.marcador}${esc(f.nombre)}</button>`).join('')}</div>` : ''}
+    <div class="cab-reg">${foto(alimento(reg.ingredientes[0]?.id))}<input id="reg-nombre" class="campo-titulo" maxlength="60" placeholder="${esc(nombreAuto())}" value="${esc(reg.nombre)}" enterkeyhint="done" aria-label="Nombre de la comida"></div>
+    <p class="cab-seccion">Ingredientes</p>
+    <div class="tarjeta lista ingredientes">
       ${reg.ingredientes.map((g, i) => {
         const a = alimento(g.id);
         return a ? `<div class="fila">${foto(a, 'peq')}<div><b>${esc(a.nombre)}</b></div>
-          <input class="gramos" type="number" inputmode="decimal" min="0" data-i="${i}" value="${g.gramos}" aria-label="Gramos de ${esc(a.nombre)}"><span>g</span>
-          <button class="icono" data-quitar="${i}" aria-label="Quitar ${esc(a.nombre)}">${ICON.cerrar}</button></div>` : '';
+          <span class="campo-num"><input class="gramos" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" data-i="${i}" value="${g.gramos}" aria-label="Gramos de ${esc(a.nombre)}"><em>g</em></span>
+          <button class="icono quitar" data-quitar="${i}" aria-label="Quitar ${esc(a.nombre)}">${ICON.cerrar}</button></div>` : '';
       }).join('')}
-      <label class="fila anadir">${ICON.mas}<select id="reg-anadir" aria-label="Añadir ingrediente"><option value="">Añadir ingrediente</option>
+      <label class="fila anadir"><span class="mas-verde">${ICON.mas}</span><select id="reg-anadir" aria-label="Añadir ingrediente"><option value="">Añadir ingrediente</option>
         ${S.nevera.map((a) => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('')}</select></label>
     </div>
-    <h3>Preparación</h3>
+    <p class="cab-seccion">Preparación</p>
     <div class="chips">${Object.entries(PREP_TXT).map(([k, [t, ic]]) => `<button class="chip" data-prep="${k}" aria-pressed="${reg.prep === k}">${ICON[ic]}${t}</button>`).join('')}</div>
-    <div class="tarjeta lista">
-      <label class="fila">${ICON.gota}<div><b>Aceite añadido</b></div><input id="reg-aceite" type="number" inputmode="decimal" min="0" value="${reg.aceite}"><span>g</span></label>
-      <label class="fila switch">${ICON.marcador}<div><b>Guardar combinación</b></div><input id="reg-fav" type="checkbox" ${reg.fav ? 'checked' : ''}></label>
+    <div class="tarjeta lista campos">
+      <label class="fila">${ico('#ffd60a', ICON.gota)}<b>Aceite añadido</b><span class="campo-num"><input id="reg-aceite" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" value="${reg.aceite}"><em>g</em></span></label>
+      <label class="fila switch">${ico('#0a84ff', ICON.marcador)}<b>Guardar combinación</b><input id="reg-fav" type="checkbox" role="switch" ${reg.fav ? 'checked' : ''}></label>
     </div>
+    <p class="cab-seccion">Total</p>
     <div class="tarjeta totales" id="reg-totales"></div>
     <button class="btn-blanco" data-accion="confirmar-registro">Registrar</button>`;
   totalesRegistro();
@@ -509,16 +614,16 @@ let editando;
 function abrirAlimento(a) {
   editando = a;
   const existe = S.nevera.includes(a);
-  $('#dlg-alimento').innerHTML = `<span class="asa"></span><button class="icono cerrar-hoja" data-cerrar aria-label="Cerrar">${ICON.cerrar}</button>
+  $('#dlg-alimento').innerHTML = `${cabHoja(existe ? 'Editar alimento' : 'Nuevo alimento')}
     <form id="form-alimento">
       ${a.foto ? `<img class="foto-grande" src="${a.foto}" alt="">` : ''}
-      <input class="titulo-input" name="nombre" maxlength="40" value="${esc(a.nombre)}" placeholder="Nombre del alimento" required aria-label="Nombre">
+      <input class="campo-titulo" name="nombre" maxlength="40" value="${esc(a.nombre)}" placeholder="Nombre del alimento" enterkeyhint="next" required aria-label="Nombre">
       <p class="etiqueta-tipo ${a.estimado ? 'estimado' : ''}">${a.estimado ? ICON.caja + 'Valores estimados por la IA: revísalos' : a.foto ? ICON.codigo + 'Leído de la etiqueta' : 'Introduce los valores de la etiqueta'}</p>
+      <p class="cab-seccion">Por cada 100 g</p>
       <div class="tarjeta lista campos">
-        ${[['kcal', 'Calorías', 'kcal'], ['proteina', 'Proteína', 'g'], ['carbos', 'Carbohidratos', 'g'], ['grasas', 'Grasas', 'g']].map(([k, t, u]) =>
-          `<label class="fila"><b>${t}</b><input name="${k}" type="number" step="0.1" min="0" inputmode="decimal" value="${a[k] ?? ''}" required><em>${u}</em></label>`).join('')}
+        ${[['kcal', 'Calorías', 'kcal', '#ff453a', ICON.llama], ['proteina', 'Proteína', 'g', '#bf5af2', ICON.pesa], ['carbos', 'Carbohidratos', 'g', '#30d158', ICON.hoja], ['grasas', 'Grasas', 'g', '#ff9f0a', ICON.gota]].map(([k, t, u, c, ic], i, arr) =>
+          `<label class="fila">${ico(c, ic)}<b>${t}</b><input name="${k}" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${i < arr.length - 1 ? 'next' : 'done'}" placeholder="0" value="${String(a[k] ?? '').replace('.', ',')}" required><em>${u}</em></label>`).join('')}
       </div>
-      <p class="nota">Valores por cada 100 g.</p>
       <button class="btn-blanco">${existe ? 'Guardar cambios' : 'Guardar en la nevera'}</button>
       ${existe ? '<button type="button" class="btn-peligro" data-borrar-alimento>Borrar de la nevera</button>' : ''}
     </form>`;
@@ -600,6 +705,10 @@ document.addEventListener('click', (e) => {
     if (!guardar()) return;
     renderHoy();
     if (!ya) { estadoMascota('salta'); toast(`${emoji(x)} ${x.nombre}: +${x.kcal} kcal para comer hoy`); }
+  } else if (d.abrirLogin !== undefined) abrirLogin();
+  else if (d.salir !== undefined) {
+    if (!confirm('¿Cerrar sesión? Tus datos siguen en este dispositivo y en tu cuenta.')) return;
+    salir().catch(() => {}).finally(() => { cuenta = null; estadoNube = ''; renderCuenta(); toast('Sesión cerrada'); });
   } else if (d.guardarPeso !== undefined) guardarPeso();
   else if (d.medirGrasa !== undefined) abrirGrasa();
   else if (d.paso) moverPaso(+d.paso);
@@ -678,6 +787,38 @@ $('#dlg-entreno').addEventListener('submit', (e) => {
   toast('Entrenamiento guardado. Márcalo en «Hoy» cuando lo hagas 💪');
 });
 
+$('#dlg-login').addEventListener('change', (e) => {
+  if (e.target.name !== 'modo-login') return;
+  modoLogin = e.target.value;
+  pintarLogin($('#form-login').email.value);
+});
+$('#dlg-login').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, email = f.email.value.trim(), pass = f.password.value, nueva = modoLogin === 'crear';
+  if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Escribe un email válido');
+  if (pass.length < (nueva ? 8 : 1)) return toast(nueva ? 'La contraseña debe tener al menos 8 caracteres' : 'Escribe tu contraseña');
+  const boton = f.querySelector('.btn-blanco');
+  boton.disabled = true;
+  boton.textContent = 'Un momento…';
+  try {
+    const u = nueva ? await crearCuenta(email, pass) : await entrar(email, pass);
+    if (!u) {
+      $('#dlg-login').close();
+      return toast('Te he enviado un email 📧 Confírmalo y luego entra con tu contraseña');
+    }
+    cuenta = u;
+    $('#dlg-login').close();
+    await sincronizar(true);
+    renderCuenta();
+    estadoMascota('salta');
+    toast('¡Dentro! Tus datos se guardan en tu cuenta ☁️');
+  } catch (err) {
+    toast(mensajeNube(err));
+    boton.disabled = false;
+    boton.textContent = nueva ? 'Crear cuenta' : 'Entrar';
+  }
+});
+
 $('#archivo').addEventListener('change', (e) => {
   const file = e.target.files[0];
   e.target.value = '';
@@ -686,17 +827,38 @@ $('#archivo').addEventListener('change', (e) => {
 
 $('#form-perfil').addEventListener('input', (e) => {
   const f = e.currentTarget;
+  e.target.closest('.fila')?.classList.remove('error');
   if (e.target.id === 'ajuste-rango') f.ajuste.value = e.target.value;
   if (e.target.name === 'objetivo') f.ajuste.value = ''; // al cambiar de objetivo se vuelve a lo recomendado
   previewObjetivo();
 });
+// Comprobación propia (el formulario va con novalidate): el navegador bloqueaba el guardado sin avisar.
+const OBLIGATORIOS = [['edad', 'tu edad', 14, 100], ['altura', 'tu altura en cm', 100, 250], ['peso', 'tu peso en kg', 30, 300], ['pasos', 'tu media de pasos diarios', 0, 60000]];
+function datoQueFalta(f) {
+  for (const [k, txt, min, max] of OBLIGATORIOS) {
+    const v = f[k].value.trim(), n = num(v);
+    if (!v) return [f[k], `Falta ${txt}`];
+    if (!/^\d+([.,]\d+)?$/.test(v) || n < min || n > max) return [f[k], `Revisa ${txt}: entre ${fmt(min)} y ${fmt(max)}`];
+  }
+  return null;
+}
 $('#form-perfil').addEventListener('submit', (e) => {
   e.preventDefault();
+  const falta = datoQueFalta(e.target);
+  if (falta) {
+    const [campo, aviso] = falta;
+    toast(aviso);
+    campo.closest('.fila').classList.add('error');
+    campo.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    campo.focus({ preventScroll: true });
+    return;
+  }
   S.perfil = leerPerfil();
   const key = e.target.key.value.trim();
   key ? localStorage.setItem('ronis-key', key) : localStorage.removeItem('ronis-key');
   if (!guardar()) return;
-  toast('Objetivo guardado');
+  navigator.storage?.persist?.().catch(() => {}); // pide al navegador que no borre los datos de la app
+  toast('Objetivo guardado ✓');
   ir('hoy');
   estadoMascota('salta');
 });
@@ -720,3 +882,4 @@ const inicial = location.hash.slice(1);
 if (!S.perfil) { ir('perfil'); setTimeout(() => toast('¡Hola! Soy Ronis 👋 Cuéntame un poco de ti'), 500); }
 else if (S.perfil.pasos == null) { ir('perfil'); setTimeout(() => toast('Añade tu media de pasos diarios para ajustar tus calorías'), 500); }
 else ir(['hoy', 'nevera', 'recetas', 'perfil'].includes(inicial) ? inicial : 'hoy');
+iniciarNube();

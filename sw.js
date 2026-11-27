@@ -1,6 +1,6 @@
 // Red primero y caché como respaldo: la app abre sin conexión y nunca sirve una versión vieja si hay red.
 const C = 'ronis-v1';
-const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'calc.js', 'ai.js', 'mascota.js', 'icon.svg', 'manifest.webmanifest'];
+const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'calc.js', 'ai.js', 'nube.js', 'mascota.js', 'icon.svg', 'manifest.webmanifest'];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(C).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(

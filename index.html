@@ -57,23 +57,34 @@
 
   <section class="vista" id="perfil">
     <header class="cab"><div><p class="marca" id="perfil-nombre">Ronis</p><h1>Mi objetivo</h1></div></header>
-    <form id="form-perfil">
+    <div id="cuenta-seccion" hidden>
+      <p class="cab-seccion">Cuenta</p>
+      <div class="tarjeta lista campos" id="cuenta"></div>
+    </div>
+    <form id="form-perfil" novalidate>
+      <p class="cab-seccion">Datos personales</p>
       <div class="tarjeta lista campos">
-        <label class="fila"><span data-icon="usuario"></span><b>Nombre</b><input name="nombre" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></label>
-        <label class="fila"><span data-icon="regla"></span><b>Altura</b><input name="altura" type="number" inputmode="numeric" min="100" max="250" required><em>cm</em></label>
-        <label class="fila"><span data-icon="bascula"></span><b>Peso</b><input name="peso" type="number" inputmode="decimal" step="0.1" min="30" max="300" required><em>kg</em></label>
-        <div class="fila"><span data-icon="cinta"></span><div><b>% de grasa</b><small id="grasa-info">Recomendado: más precisión</small></div>
-          <span id="grasa-valor"></span><button type="button" class="chip" data-medir-grasa>Medir</button></div>
-        <label class="fila"><span data-icon="tarta"></span><b>Edad</b><input name="edad" type="number" inputmode="numeric" min="14" max="100" required><em>años</em></label>
-        <label class="fila"><span data-icon="usuario"></span><b>Sexo</b><select name="sexo"><option value="h">Hombre</option><option value="m">Mujer</option></select></label>
-        <label class="fila"><span data-icon="llama"></span><b>Gasto en reposo</b><input name="reposo" type="number" inputmode="numeric" min="800" max="4000" placeholder="auto"><em>kcal</em></label>
+        <label class="fila"><span class="ico" style="--c:#8e8e93" data-icon="usuario"></span><b>Nombre</b><input name="nombre" placeholder="Tu nombre" maxlength="30" autocomplete="given-name" enterkeyhint="next"></label>
+        <label class="fila"><span class="ico" style="--c:#5e5ce6" data-icon="usuario"></span><b>Sexo</b><select name="sexo"><option value="h">Hombre</option><option value="m">Mujer</option></select></label>
+        <label class="fila"><span class="ico" style="--c:#ff375f" data-icon="tarta"></span><b>Edad</b><input name="edad" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="Obligatorio" required><em>años</em></label>
+        <label class="fila"><span class="ico" style="--c:#0a84ff" data-icon="regla"></span><b>Altura</b><input name="altura" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="Obligatorio" required><em>cm</em></label>
+        <label class="fila"><span class="ico" style="--c:#40c8e0" data-icon="bascula"></span><b>Peso</b><input name="peso" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" placeholder="Obligatorio" required><em>kg</em></label>
+        <div class="fila"><span class="ico" style="--c:#ff9f0a" data-icon="cinta"></span><div><b>% de grasa</b><small id="grasa-info">Recomendado: más precisión</small></div>
+          <span id="grasa-valor"></span><button type="button" class="chip chip-peq" data-medir-grasa>Medir</button></div>
+        <label class="fila"><span class="ico" style="--c:#ff453a" data-icon="llama"></span><b>Gasto en reposo</b><input name="reposo" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="auto"><em>kcal</em></label>
       </div>
-      <p class="nota">Si no sabes tu gasto en reposo, déjalo en «auto» y lo calculo con tu altura, peso, edad y sexo.</p>
-      <h2 class="titulo">Actividad semanal</h2>
+      <p class="nota">Si no sabes tu gasto en reposo, déjalo en «auto» y lo calculo con tus datos.</p>
+      <p class="cab-seccion">Actividad semanal</p>
       <div class="tarjeta lista campos">
-        <label class="fila"><span data-icon="correr"></span><b>Pasos diarios</b><input name="pasos" type="number" inputmode="numeric" min="0" max="60000" step="100" required placeholder="obligatorio"><em>pasos</em></label>
+        <label class="fila"><span class="ico" style="--c:#30d158" data-icon="correr"></span><b>Pasos diarios</b><input name="pasos" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" required placeholder="Obligatorio"><em>pasos</em></label>
+        <label class="fila"><span class="ico" style="--c:#bf5af2" data-icon="pesa"></span><b>Entrenando fuerza</b><select name="experiencia">
+          <option value="principiante">Menos de 1 año</option><option value="intermedio" selected>1 a 3 años</option><option value="avanzado">Más de 3 años</option></select></label>
+        <label class="fila"><span class="ico" style="--c:#ff9f0a" data-icon="pesa"></span><b>Días de gimnasio</b><select name="fuerza">
+          <option value="0">Ninguno</option><option value="1">1 por semana</option><option value="2">2 por semana</option><option value="3" selected>3 por semana</option>
+          <option value="4">4 por semana</option><option value="5">5 por semana</option><option value="6">6 o más</option></select></label>
       </div>
-      <p class="nota">Tu media de pasos al día de la última semana (la ves en el móvil o el reloj).</p>
+      <p class="nota">Pasos: tu media al día de la última semana (la ves en el móvil o el reloj).</p>
+      <p class="cab-seccion">Mis entrenamientos</p>
       <div class="tarjeta lista" id="lista-entrenos"></div>
       <p class="nota">Márcalos en «Hoy» los días que entrenes y se suman a tus calorías de ese día.</p>
       <h2 class="titulo">Objetivo</h2>
@@ -82,16 +93,9 @@
         <label><input type="radio" name="objetivo" value="mantener">Mantener</label>
         <label><input type="radio" name="objetivo" value="superavit">Superávit</label>
       </div>
-      <div class="tarjeta lista campos">
-        <div id="ajuste-fila">
-          <label class="fila"><span data-icon="llama"></span><b id="ajuste-label">Déficit diario</b><input name="ajuste" type="number" inputmode="numeric" min="50" max="1500" step="10"><em>kcal</em></label>
-          <div class="rango"><input type="range" id="ajuste-rango" min="100" max="1200" step="10" aria-label="Kcal de déficit o superávit al día"></div>
-        </div>
-        <label class="fila"><span data-icon="pesa"></span><b>Entrenando fuerza</b><select name="experiencia">
-          <option value="principiante">Menos de 1 año</option><option value="intermedio" selected>1 a 3 años</option><option value="avanzado">Más de 3 años</option></select></label>
-        <label class="fila"><span data-icon="pesa"></span><b>Días de gimnasio</b><select name="fuerza">
-          <option value="0">Ninguno</option><option value="1">1 por semana</option><option value="2">2 por semana</option><option value="3" selected>3 por semana</option>
-          <option value="4">4 por semana</option><option value="5">5 por semana</option><option value="6">6 o más</option></select></label>
+      <div class="tarjeta lista campos" id="ajuste-fila">
+        <label class="fila"><span class="ico" style="--c:#ff453a" data-icon="llama"></span><b id="ajuste-label">Déficit diario</b><input name="ajuste" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done"><em>kcal</em></label>
+        <div class="rango"><input type="range" id="ajuste-rango" min="100" max="1200" step="10" aria-label="Kcal de déficit o superávit al día"></div>
       </div>
       <p class="nota" id="obj-nota"></p>
       <div class="tarjeta objetivo-kcal">
@@ -105,9 +109,9 @@
       <h2 class="titulo">Tu progreso estimado</h2>
       <div class="tarjeta proyeccion" id="proyeccion"></div>
       <p class="nota">Con tus días de gimnasio y la proteína indicada. Es una guía: el cuerpo se adapta, así que revisa tu peso cada 2–3 semanas.</p>
-      <h2 class="titulo">Inteligencia artificial</h2>
+      <p class="cab-seccion">Inteligencia artificial</p>
       <div class="tarjeta lista campos">
-        <label class="fila"><span data-icon="llave"></span><b>API key</b><input name="key" type="password" autocomplete="off" placeholder="sk-ant-…" spellcheck="false"></label>
+        <label class="fila"><span class="ico" style="--c:#8e8e93" data-icon="llave"></span><b>API key</b><input name="key" type="password" autocomplete="off" placeholder="sk-ant-…" spellcheck="false"></label>
       </div>
       <p class="nota">Se guarda solo en este dispositivo y se usa para leer etiquetas y crear recetas con Claude.</p>
       <button class="btn-blanco">Guardar objetivo</button>
@@ -127,6 +131,7 @@
 <dialog id="dlg-alimento" class="hoja" aria-label="Alimento"></dialog>
 <dialog id="dlg-entreno" class="hoja" aria-label="Nuevo entrenamiento"></dialog>
 <dialog id="dlg-grasa" class="hoja" aria-label="Calcula tu porcentaje de grasa"></dialog>
+<dialog id="dlg-login" class="hoja" aria-label="Cuenta"></dialog>
 
 <div id="cargando" hidden role="status" aria-live="polite">
   <div class="cargando-mascota" data-mascota></div>
