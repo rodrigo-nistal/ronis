@@ -42,11 +42,16 @@
     </header>
     <button class="btn-blanco" data-escanear="auto"><span data-icon="escanear"></span>Escanear alimento</button>
     <div class="dos">
-      <button class="btn-gris" data-escanear="etiqueta"><span data-icon="codigo"></span>Etiqueta</button>
+      <button class="btn-gris" data-escanear="etiqueta"><span data-icon="escanear"></span>Etiqueta</button>
       <button class="btn-gris" data-escanear="producto"><span data-icon="camara"></span>Foto del producto</button>
     </div>
+    <button class="btn-gris ancho codigo-barras" data-accion="codigo"><span data-icon="codigo"></span>Código de barras · gratis</button>
     <div class="rejilla" id="lista-nevera"></div>
+    <p class="cab-seccion">Lista de la compra</p>
+    <div class="tarjeta lista campos" id="compra"></div>
+    <p class="nota">Aquí van solos los alimentos que se acaban y lo que te falta para una receta.</p>
     <input type="file" id="archivo" accept="image/*" hidden>
+    <input type="file" id="codigo-archivo" accept="image/*" hidden>
   </section>
 
   <section class="vista" id="recetas">
@@ -142,6 +147,13 @@
       <p class="nota">Para leer etiquetas y crear recetas. <b>Gratis:</b> clave de Gemini en aistudio.google.com → Get API key. <b>Más precisa:</b> clave de Claude en console.anthropic.com (de pago). Se guarda solo en este dispositivo.</p>
       <button class="btn-blanco">Guardar objetivo</button>
     </form>
+    <p class="cab-seccion">Copia de seguridad</p>
+    <div class="tarjeta lista campos">
+      <button type="button" class="fila" data-exportar><span class="ico" style="--c:#0a84ff" data-icon="compartir"></span><div><b>Exportar mis datos</b><small>Guarda un archivo con todo (en Archivos, iCloud…)</small></div></button>
+      <label class="fila"><span class="ico" style="--c:#30d158" data-icon="caja"></span><div><b>Importar una copia</b><small>Sustituye los datos de este dispositivo</small></div>
+        <input type="file" id="importar-archivo" accept="application/json,.json" hidden></label>
+    </div>
+    <p class="nota">Con cuenta iniciada ya se guarda todo en la nube; la copia sirve además por si acaso.</p>
   </section>
 
 </main>
@@ -160,12 +172,13 @@
 <dialog id="dlg-grasa" class="hoja" aria-label="Calcula tu porcentaje de grasa"></dialog>
 <dialog id="dlg-login" class="hoja" aria-label="Cuenta"></dialog>
 <dialog id="dlg-compartir" class="hoja" aria-label="Compartir alimentos"></dialog>
+<dialog id="dlg-codigo" class="hoja" aria-label="Código de barras"></dialog>
 
 <div id="cargando" hidden role="status" aria-live="polite">
   <div class="cargando-mascota" data-mascota></div>
   <p id="cargando-texto"></p>
   <div class="puntos"><i></i><i></i><i></i></div>
 </div>
-<div id="toast" role="status" aria-live="polite"></div>
+<div id="toast" popover="manual" role="status" aria-live="polite"></div>
 </body>
 </html>

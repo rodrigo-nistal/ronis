@@ -94,7 +94,7 @@ function explotarRonis(boton) {
 
 // ---------- Estado ----------
 // shortcut: todo va en localStorage (~5 MB) con fotos en miniatura; pasar a IndexedDB si la nevera supera ~100 alimentos.
-const VACIO = () => ({ perfil: null, nevera: [], dias: {}, favoritas: [], recetas: [], entrenos: [], hechos: {}, pesos: {}, medidas: {} });
+const VACIO = () => ({ perfil: null, nevera: [], dias: {}, favoritas: [], recetas: [], entrenos: [], hechos: {}, pesos: {}, medidas: {}, compra: [] });
 const S = Object.assign(VACIO(), JSON.parse(localStorage.getItem('ronis') || '{}'));
 function guardar() {
   try {
@@ -124,6 +124,32 @@ async function subirAhora() {
   renderCuenta();
 }
 addEventListener('online', () => { if (cuenta) subirAhora(); });
+// ---------- Copia de seguridad ----------
+function exportarDatos() {
+  const nombre = `ronis-${hoy()}.json`;
+  const archivo = new File([JSON.stringify({ app: 'ronis', version: 1, fecha: new Date().toISOString(), datos: S })], nombre, { type: 'application/json' });
+  if (navigator.canShare?.({ files: [archivo] })) return navigator.share({ files: [archivo], title: 'Copia de Ronis' }).catch(() => {});
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(archivo), download: nombre });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('Copia descargada 💾');
+}
+async function importarDatos(archivo) {
+  let copia;
+  try { copia = JSON.parse(await archivo.text()); } catch { copia = null; }
+  if (copia?.app !== 'ronis' || typeof copia.datos !== 'object' || !copia.datos) return toast('Ese archivo no es una copia de Ronis');
+  // Viene de fuera: solo se aceptan las partes conocidas y con el tipo esperado.
+  const limpio = Object.fromEntries(Object.entries(VACIO()).map(([k, v]) => {
+    const x = copia.datos[k];
+    return [k, x != null && typeof x === 'object' && Array.isArray(x) === Array.isArray(v) ? x : v];
+  }));
+  const cuando = new Date(copia.fecha).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+  if (!confirm(`¿Sustituir los datos de este dispositivo por la copia del ${cuando}? Lo que tienes ahora se perderá.`)) return;
+  reemplazarEstado(limpio, new Date().toISOString());
+  programarSubida();
+  toast('Copia importada ✓');
+}
+
 function reemplazarEstado(nuevo, fecha) {
   for (const k of Object.keys(S)) delete S[k];
   Object.assign(S, VACIO(), nuevo);
@@ -175,9 +201,20 @@ function restante() {
 
 // ---------- Utilidades de interfaz ----------
 let toastT;
+// El aviso es un «popover»: así queda por encima de las hojas abiertas (si no, se veía debajo).
 function toast(txt) {
-  const el = $('#toast'); el.textContent = txt; el.classList.add('ver');
-  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('ver'), 2600);
+  const el = $('#toast');
+  el.textContent = txt;
+  if (el.showPopover) {
+    try { el.hidePopover(); } catch { /* ya estaba oculto */ }
+    el.showPopover();
+  }
+  requestAnimationFrame(() => el.classList.add('ver'));
+  clearTimeout(toastT);
+  toastT = setTimeout(() => {
+    el.classList.remove('ver');
+    toastT = setTimeout(() => { try { el.hidePopover?.(); } catch { /* ya estaba oculto */ } }, 400);
+  }, 2600);
 }
 function contar(el, fin) {
   const ini = +el.dataset.v || 0, t0 = performance.now();
@@ -196,7 +233,7 @@ function estadoMascota(clase) {
     if (clase === 'salta') m.addEventListener('animationend', () => { m.classList.remove('salta'); renderHoy(); }, { once: true });
   }
 }
-const foto = (a, clase = '') => (a?.foto ? `<img class="mini ${clase}" src="${a.foto}" alt="">` : `<span class="mini ${clase}">🍽️</span>`);
+const foto = (a, clase = '') => (a?.foto ? `<img class="mini ${clase}" src="${esc(a.foto)}" alt="">` : `<span class="mini ${clase}">🍽️</span>`);
 const vacio = (txt) => `<p class="vacio aparece">${txt}</p>`;
 function momento(ts) {
   const h = new Date(ts).getHours();
@@ -262,16 +299,31 @@ function renderHoy() {
     .map(([n, k, c]) => `<div class="macro ${c}"><b>${n}</b><span>${t[k]} g / ${o[k]} g</span><i><em style="--w:${Math.min(100, (t[k] / o[k]) * 100)}%"></em></i></div>`).join('');
   $('#comidas').hidden = !comidas.length;
   $('#comidas').innerHTML = comidas.map((c, i) => `<button class="fila aparece" style="--i:${i}" data-borrar-comida="${c.id}" aria-label="${esc(c.nombre)}, pulsa para borrarla">
-      ${foto(alimento(c.ingredientes[0]?.id))}<div><b>${momento(c.ts)}</b><small>${esc(c.nombre)}</small></div><span>${c.kcal} kcal</span>${ICON.chevron}</button>`).join('');
+      ${foto(alimento(c.ingredientes[0]?.id))}<div><b>${momento(c.ts)}</b><small>${esc(c.nombre)}</small></div><span>${c.kcal} kcal<small class="prot-comida">${c.proteina} g prot.</small></span>${ICON.chevron}</button>`).join('');
   if (!$('.mascota.salta, .mascota.piensa')) estadoMascota(rest < 0 ? 'preocupada' : '');
 }
 
+// Lista de la compra: sin repetidos (da igual mayúsculas).
+function anadirACompra(nombres, avisar = true) {
+  const hay = new Set(S.compra.map((c) => c.nombre.toLowerCase()));
+  const nuevos = nombres.map((n) => String(n).trim().slice(0, 40)).filter((n) => n && !hay.has(n.toLowerCase()) && hay.add(n.toLowerCase()));
+  if (!nuevos.length) return avisar && toast('Ya está en la lista');
+  S.compra.push(...nuevos.map((nombre) => ({ id: uid(), nombre })));
+  if (!guardar()) return;
+  if ($('#nevera').classList.contains('activa')) renderNevera();
+  if (avisar) toast(`🛒 Añadido a la lista de la compra: ${nuevos.join(', ')}`);
+}
 function renderNevera() {
   $('#lista-nevera').innerHTML = S.nevera.length
-    ? S.nevera.map((a, i) => `<button class="alimento aparece" style="--i:${i};--tono:${tono(a.nombre)}" data-alimento="${a.id}">
-        <div class="foto">${a.foto ? `<img src="${a.foto}" alt="">` : `<span>${esc(a.nombre[0] || '?')}</span>`}</div>
-        <div class="pie"><b>${esc(a.nombre)}</b><small>${a.estimado ? ICON.caja + 'Estimado' : ICON.codigo + 'Etiqueta'}</small>${ICON.chevron}</div></button>`).join('')
+    ? S.nevera.map((a, i) => `<button class="alimento aparece ${a.cantidad === 0 ? 'agotado' : ''}" style="--i:${i};--tono:${tono(a.nombre)}" data-alimento="${a.id}">
+        <div class="foto">${a.foto ? `<img src="${esc(a.foto)}" alt="">` : `<span>${esc(a.nombre[0] || '?')}</span>`}</div>
+        <div class="pie"><b>${esc(a.nombre)}</b><small>${a.cantidad === 0 ? 'Se acabó'
+          : a.cantidad > 0 ? `${ICON.nevera}Quedan ${fmt(Math.round(a.cantidad))} g`
+            : a.estimado ? ICON.caja + 'Estimado' : ICON.codigo + 'Etiqueta'}</small>${ICON.chevron}</div></button>`).join('')
     : vacio('Tu nevera está vacía. Escanea una etiqueta o haz una foto a un producto para empezar.');
+  $('#compra').innerHTML = S.compra.map((c) => `<div class="fila"><button class="check-compra" data-comprado="${c.id}" aria-label="Comprado: ${esc(c.nombre)}"></button>
+      <div><b>${esc(c.nombre)}</b></div></div>`).join('')
+    + `<label class="fila anadir"><span class="mas-verde">${ICON.mas}</span><input id="compra-input" placeholder="Añadir a la lista" autocomplete="off" enterkeyhint="done" maxlength="40"></label>`;
 }
 
 const recetaManual = () => $('[name="modo-receta"]:checked').value === 'manual';
@@ -289,7 +341,8 @@ function renderRecetas() {
         <p class="sub">${x.kcal} kcal · ${x.proteina} g proteína · ${x.minutos} min</p>
         <div class="tarjeta lista">
           <div class="fila"><span class="ok">${ICON.check}</span>${ICON.nevera}<div><b>En tu nevera</b><small>${esc(tengo.map((g) => `${g.nombre} ${g.gramos} g`).join(', ') || '—')}</small></div></div>
-          ${x.faltan.length ? `<div class="fila"><span class="falta"></span>${ICON.carro}<div><b>Te falta: ${esc(x.faltan.join(', '))}</b></div></div>` : ''}
+          ${x.faltan.length ? `<div class="fila"><span class="falta"></span>${ICON.carro}<div><b>Te falta: ${esc(x.faltan.join(', '))}</b></div>
+            <button class="chip chip-peq" data-faltan="${i}">+ A la compra</button></div>` : ''}
         </div>
         ${x.especias.length ? `<p class="especias">${ICON.hoja}Especias opcionales: ${esc(x.especias.join(', '))}</p>` : ''}
         <details><summary>Ver pasos</summary><ol>${x.pasos.map((p) => `<li>${esc(p)}</li>`).join('')}</ol></details>
@@ -528,13 +581,14 @@ function renderProyeccion(p) {
 const nombreDia = (f) => (f === hoy() ? 'Hoy' : diasEntre(f, hoy()) === 1 ? 'Ayer'
   : new Date(`${f}T12:00`).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' }));
 const kcalSigno = (b) => `${b > 0 ? '+' : b < 0 ? '−' : ''}${fmt(Math.abs(b))}`;
+let diasHistorial = 30;
 function renderProgreso() {
   if (!S.perfil) {
     $('#semana').innerHTML = vacio('Configura tu objetivo en Perfil para ver tu progreso.');
     $('#grafica-dias').innerHTML = $('#historial').innerHTML = $('#progreso-real').innerHTML = $('#proyeccion').innerHTML = '';
     return;
   }
-  const p = S.perfil, h = historial(p, S, hoy()), r = resumenSemana(h), bien = (b) => (balanceBueno(p.objetivo, b) ? 'bien' : 'mal');
+  const p = S.perfil, h = historial(p, S, hoy(), diasHistorial), r = resumenSemana(h), bien = (b) => (balanceBueno(p.objetivo, b) ? 'bien' : 'mal');
   $('#semana').innerHTML = r
     ? `<div class="tarjeta resumen-semana aparece">
         <div><b>${fmt(r.comidas)}</b><small>kcal comidas al día</small></div>
@@ -562,6 +616,8 @@ function renderProgreso() {
       <div class="dia-der"><b class="${d.balance == null ? '' : bien(d.balance)}">${d.balance == null ? '—' : `${kcalSigno(d.balance)} kcal`}</b>
         <small>${dec(d.peso)} kg${d.pesado ? ' · pesado' : ''}</small></div></div>`).join('')
     || vacio('Aún no hay días registrados.');
+  // Si se ha llegado al límite puede haber días más antiguos.
+  if (h.length === diasHistorial) $('#historial').insertAdjacentHTML('beforeend', '<button class="fila anadir" data-mas-dias><span class="mas-verde">' + ICON.mas + '</span><div>Ver 30 días más</div></button>');
 
   renderProyeccion(p);
   renderProgresoReal(p, true);
@@ -661,6 +717,7 @@ function pintarRegistro() {
     </div>
     <p class="cab-seccion">Total</p>
     <div class="tarjeta totales" id="reg-totales"></div>
+    <p class="nota" id="reg-prot"></p>
     <button class="btn-blanco" data-accion="confirmar-registro">Registrar</button>`;
   totalesRegistro();
 }
@@ -672,6 +729,12 @@ function totalesRegistro() {
     .map(([v, n]) => `<span><b>${v}</b><small>${n}</small></span>`).join('');
   el.classList.remove('bump'); el.offsetWidth; el.classList.add('bump');
   $('#reg-nombre').placeholder = nombreAuto();
+  // Proteína repartida en ~4 comidas: así se aprovecha mejor para el músculo.
+  const minimo = Math.max(20, Math.round(meta().proteina / 4)), aviso = $('#reg-prot');
+  aviso.className = `nota ${t.proteina < minimo ? 'mal' : 'bien'}`;
+  aviso.textContent = !itemsRegistro().length ? ''
+    : t.proteina < minimo ? `⚠️ Poca proteína para una comida: intenta llegar a unos ${minimo} g (te faltan ${minimo - t.proteina} g).`
+      : `✓ Buena proteína para una comida (${minimo} g o más).`;
 }
 function confirmarRegistro() {
   const items = itemsRegistro();
@@ -681,6 +744,14 @@ function confirmarRegistro() {
     id: uid(), ts: Date.now(), nombre, preparacion: reg.prep, aceite, ...t,
     ingredientes: items.map((x) => ({ id: x.food.id, nombre: x.food.nombre, gramos: x.gramos })),
   });
+  // Descuenta de la nevera los alimentos con cantidad; lo que se acaba va a la lista de la compra.
+  const agotados = [];
+  for (const { food, gramos } of items) {
+    if (food.cantidad == null) continue;
+    food.cantidad = Math.max(0, Math.round(food.cantidad - gramos));
+    if (food.cantidad === 0) agotados.push(food.nombre);
+  }
+  if (agotados.length) anadirACompra(agotados, false);
   if (reg.fav) {
     S.favoritas = S.favoritas.filter((f) => f.nombre !== nombre);
     S.favoritas.push({ id: uid(), nombre, ingredientes: reg.ingredientes, prep: reg.prep, aceite });
@@ -689,7 +760,7 @@ function confirmarRegistro() {
   $('#dlg-registro').close();
   ir('hoy');
   estadoMascota('salta');
-  toast(`+${t.kcal} kcal · ${nombre}`);
+  toast(`+${t.kcal} kcal · ${nombre}${agotados.length ? ` · 🛒 Se acabó: ${agotados.join(', ')}` : ''}`);
 }
 
 // ---------- Alimentos de la nevera ----------
@@ -699,7 +770,7 @@ function abrirAlimento(a) {
   const existe = S.nevera.includes(a);
   $('#dlg-alimento').innerHTML = `${cabHoja(existe ? 'Editar alimento' : 'Nuevo alimento')}
     <form id="form-alimento">
-      ${a.foto ? `<img class="foto-grande" src="${a.foto}" alt="">` : ''}
+      ${a.foto ? `<img class="foto-grande" src="${esc(a.foto)}" alt="">` : ''}
       <input class="campo-titulo" name="nombre" maxlength="40" value="${esc(a.nombre)}" placeholder="Nombre del alimento" enterkeyhint="next" required aria-label="Nombre">
       <p class="etiqueta-tipo ${a.estimado ? 'estimado' : ''}">${a.estimado ? ICON.caja + 'Valores estimados por la IA: revísalos' : a.foto ? ICON.codigo + 'Leído de la etiqueta' : 'Introduce los valores de la etiqueta'}</p>
       <p class="cab-seccion">Por cada 100 g</p>
@@ -707,10 +778,60 @@ function abrirAlimento(a) {
         ${[['kcal', 'Calorías', 'kcal', '#ff453a', ICON.llama], ['proteina', 'Proteína', 'g', '#bf5af2', ICON.pesa], ['carbos', 'Carbohidratos', 'g', '#30d158', ICON.hoja], ['grasas', 'Grasas', 'g', '#ff9f0a', ICON.gota]].map(([k, t, u, c, ic], i, arr) =>
           `<label class="fila">${ico(c, ic)}<b>${t}</b><input name="${k}" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${i < arr.length - 1 ? 'next' : 'done'}" placeholder="0" value="${String(a[k] ?? '').replace('.', ',')}" required><em>${u}</em></label>`).join('')}
       </div>
+      <p class="cab-seccion">En casa (opcional)</p>
+      <div class="tarjeta lista campos"><label class="fila">${ico('#64d2ff', ICON.nevera)}<b>Cantidad</b>
+        <input name="cantidad" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="Sin contar" value="${a.cantidad ?? ''}"><em>g</em></label></div>
+      <p class="nota">Si la pones, se descuenta al registrar comidas y, cuando se acaba, va a la lista de la compra.</p>
       <button class="btn-blanco">${existe ? 'Guardar cambios' : 'Guardar en la nevera'}</button>
       ${existe ? '<button type="button" class="btn-peligro" data-borrar-alimento>Borrar de la nevera</button>' : ''}
     </form>`;
   $('#dlg-alimento').showModal();
+}
+
+// ---------- Código de barras (Open Food Facts) ----------
+function abrirCodigo() {
+  $('#dlg-codigo').innerHTML = `${cabHoja('Código de barras')}
+    <div class="mascota-guia peq">${mascota()}</div>
+    <div class="tarjeta lista campos"><label class="fila"><b>Código</b>
+      <input id="codigo-input" inputmode="numeric" autocomplete="off" enterkeyhint="search" placeholder="Los números de debajo"></label></div>
+    ${'BarcodeDetector' in window ? `<button class="btn-gris ancho" data-codigo-foto>${ICON.camara}Leerlo de una foto</button>` : ''}
+    <p class="nota">Escribe los números que hay debajo de las barras (8 o 13 cifras). Los valores vienen de Open Food Facts, una base de datos libre: no gasta IA.</p>
+    <button class="btn-blanco" data-buscar-codigo>Buscar producto</button>`;
+  $('#dlg-codigo').showModal();
+}
+async function buscarCodigo() {
+  const codigo = $('#codigo-input').value.replace(/\D/g, '');
+  if (codigo.length < 8 || codigo.length > 14) return toast('El código tiene entre 8 y 13 números');
+  const boton = $('[data-buscar-codigo]'), listo = () => { boton.disabled = false; boton.textContent = 'Buscar producto'; };
+  boton.disabled = true;
+  boton.textContent = 'Buscando…';
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${codigo}.json?fields=product_name,product_name_es,brands,nutriments`, { signal: AbortSignal.timeout(15000) });
+    const j = await r.json();
+    const n = j.product?.nutriments;
+    listo();
+    if (j.status !== 1 || !n) return toast('Ese producto no está en Open Food Facts. Prueba a escanear la etiqueta.');
+    $('#dlg-codigo').close();
+    const kcal = n['energy-kcal_100g'] ?? (n.energy_100g ? n.energy_100g / 4.184 : 0); // a veces solo viene en kJ
+    abrirAlimento({
+      nombre: String(j.product.product_name_es || j.product.product_name || `Producto ${codigo}`).trim().slice(0, 40),
+      kcal: r1(kcal), proteina: r1(n.proteins_100g), carbos: r1(n.carbohydrates_100g), grasas: r1(n.fat_100g), estimado: false,
+    });
+  } catch {
+    listo();
+    toast('No se pudo buscar el producto. Revisa la conexión.');
+  }
+}
+// Solo en navegadores con lector de códigos (Android/Chrome); en iPhone se escribe el número.
+async function leerCodigoDeFoto(archivo) {
+  try {
+    const [c] = await new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] }).detect(await createImageBitmap(archivo));
+    if (!c) return toast('No veo ningún código en la foto. Escribe los números.');
+    $('#codigo-input').value = c.rawValue;
+    buscarCodigo();
+  } catch {
+    toast('No he podido leer la foto. Escribe los números.');
+  }
 }
 
 // ---------- Compartir alimentos ----------
@@ -828,6 +949,16 @@ document.addEventListener('click', (e) => {
   else if (d.accion === 'confirmar-registro') confirmarRegistro();
   else if (d.accion === 'manual') abrirAlimento({ nombre: '' });
   else if (d.accion === 'compartir') abrirCompartir();
+  else if (d.exportar !== undefined) exportarDatos();
+  else if (d.accion === 'codigo') abrirCodigo();
+  else if (d.faltan) anadirACompra(S.recetas[+d.faltan].faltan);
+  else if (d.comprado) {
+    t.closest('.fila').classList.add('tachado');
+    setTimeout(() => { S.compra = S.compra.filter((c) => c.id !== d.comprado); guardar(); renderNevera(); }, 350);
+  }
+  else if (d.buscarCodigo !== undefined) buscarCodigo();
+  else if (d.codigoFoto !== undefined) $('#codigo-archivo').click();
+  else if (d.masDias !== undefined) { diasHistorial += 30; renderProgreso(); }
   else if (d.enviarAlimentos !== undefined) enviarAlimentos();
   else if (d.recibirAlimentos !== undefined) {
     const lista = decodificarAlimentos($('#enlace-recibido').value);
@@ -898,6 +1029,8 @@ document.addEventListener('change', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.id === 'peso-input') { e.preventDefault(); guardarPeso(); }
+  if (e.key === 'Enter' && e.target.id === 'codigo-input') { e.preventDefault(); buscarCodigo(); }
+  if (e.key === 'Enter' && e.target.id === 'compra-input') { e.preventDefault(); anadirACompra([e.target.value]); }
   if (e.key === 'Enter' && e.target.id === 'med-input') { e.preventDefault(); moverPaso(1); }
 });
 
@@ -920,6 +1053,7 @@ $('#dlg-alimento').addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target, datos = { nombre: f.nombre.value.trim() };
   for (const k of ['kcal', 'proteina', 'carbos', 'grasas']) datos[k] = r1(f[k].value);
+  datos.cantidad = f.cantidad.value.trim() ? Math.round(num(f.cantidad.value)) : null; // vacío = no se lleva la cuenta
   if (!S.nevera.includes(editando)) S.nevera.unshift(Object.assign(editando, { id: uid() }));
   Object.assign(editando, datos);
   if (!guardar()) return;
@@ -975,6 +1109,17 @@ $('#dlg-login').addEventListener('submit', async (e) => {
     boton.disabled = false;
     boton.textContent = nueva ? 'Crear cuenta' : 'Entrar';
   }
+});
+
+$('#codigo-archivo').addEventListener('change', (e) => {
+  const archivo = e.target.files[0];
+  e.target.value = '';
+  if (archivo) leerCodigoDeFoto(archivo);
+});
+$('#importar-archivo').addEventListener('change', (e) => {
+  const archivo = e.target.files[0];
+  e.target.value = '';
+  if (archivo) importarDatos(archivo);
 });
 
 $('#archivo').addEventListener('change', (e) => {
@@ -1037,6 +1182,26 @@ addEventListener('pointermove', (e) => {
 for (const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin', ICON[el.dataset.icon]);
 for (const el of $$('[data-mascota]')) el.insertAdjacentHTML('afterbegin', mascota(el.dataset.mascota === 'cabeza'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// ---------- Actualización automática ----------
+// version.txt cambia en cada publicación. Al volver a la app (iOS no la recarga al retomarla), si hay otra versión se recarga sola.
+const leerVersion = () => fetch('version.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : null)).then((t) => t?.trim() || null).catch(() => null);
+let versionActual = null;
+leerVersion().then((v) => { versionActual = v; });
+async function comprobarVersion() {
+  const nueva = await leerVersion();
+  if (!nueva || !versionActual || nueva === versionActual) return;
+  // No cortar lo que estés haciendo: con una hoja abierta o escribiendo se intenta la próxima vez.
+  if ($('dialog[open]') || !$('#cargando').hidden || document.activeElement?.matches('input, select, textarea')) return;
+  sessionStorage.setItem('ronis-actualizada', '1');
+  location.reload();
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') comprobarVersion(); });
+setInterval(comprobarVersion, 30 * 60 * 1000);
+if (sessionStorage.getItem('ronis-actualizada')) {
+  sessionStorage.removeItem('ronis-actualizada');
+  setTimeout(() => toast('✨ App actualizada a la última versión'), 800);
+}
+
 // Enlace de alimentos compartidos (#importar=…): se quita de la dirección y se ofrece añadirlos.
 const enlaceRecibido = location.hash.match(/^#importar=(.+)/)?.[1];
 if (enlaceRecibido) history.replaceState(null, '', '#nevera');

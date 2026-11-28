@@ -47,8 +47,11 @@ git push    # publica en GitHub Pages
 - El usuario (Rodrigo) pide cambios en español y sin tecnicismos; responde igual, claro y breve.
 - Para cada cambio: edita → `npm test` → arranca la app (`.claude/launch.json`, puerto 5173) y compruébala en el navegador a tamaño móvil → enséñale el resultado.
 - Al probar en el navegador, sus datos reales están en `localStorage`: haz copia antes y restáuralos al terminar; no los borres.
-- **No publiques (git push) hasta que diga «publícalo»** o similar. Al publicar: commit en español → `git push` → espera a que GitHub Pages sirva el cambio y avísale de que recargue la app.
+- **No publiques (git push) hasta que diga «publícalo»** o similar. Al publicar: **cambia `version.txt`** (fecha + número, p. ej. `2026-11-28.2`; la app la compara al volver a primer plano y se recarga sola) → commit en español → `git push` → espera a que GitHub Pages sirva el cambio. Ya no hace falta que borre y reinstale la app.
 - Si en `Notas/` hay notas suyas de Obsidian con ideas o peticiones, léelas cuando te las mencione.
 
+## Otras funciones
+Compartir alimentos por enlace (`#importar=`, `codificarAlimentos`), copia de seguridad (exportar/importar JSON, validada), código de barras con Open Food Facts (`world.openfoodfacts.org/api/v2/product/{código}.json`), `cantidad` opcional por alimento que se descuenta al registrar y lista de la compra (`S.compra`). Los avisos (`toast`) son un `popover` para verse encima de las hojas.
+
 ## Pendiente / ideas
-Copia de seguridad (exportar/importar), historial por días (icono de calendario del diseño), proteína por comida, código de barras con Open Food Facts, cantidades en la nevera y lista de la compra, foto del plato. La IA no se ha probado con una API key real.
+Foto del plato, nevera compartida en la nube. La IA con Gemini gratis funciona con clave real (probado por el usuario).
