@@ -390,9 +390,17 @@ function renderNevera() {
 }
 
 const recetaManual = () => $('[name="modo-receta"]:checked').value === 'manual';
+// Ingredientes que las recetas tienen que llevar sí o sí (ids de la nevera; se olvidan al cerrar la app).
+const obligatorios = new Set();
+function pintarObligatorios() {
+  for (const id of obligatorios) if (!alimento(id)) obligatorios.delete(id); // si se borró de la nevera
+  $('#obligatorios-receta').hidden = !S.nevera.length;
+  $('#chips-obligatorios').innerHTML = S.nevera.map((a) => `<button class="chip" data-obligatorio="${a.id}" aria-pressed="${obligatorios.has(a.id)}">${obligatorios.has(a.id) ? '✓ ' : ''}${esc(a.nombre)}</button>`).join('');
+}
 function renderRecetas() {
   const r = restante(), manual = recetaManual();
   $('#macros-receta').hidden = !manual;
+  pintarObligatorios();
   $('#recetas-margen').hidden = manual;
   $('#recetas-margen').textContent = `Te faltan hoy ${fmt(r.kcal)} kcal, ${r.proteina} g de proteína, ${r.carbos} g de carbohidratos y ${r.grasas} g de grasa.`;
   $('#lista-recetas').innerHTML = S.recetas.length
@@ -981,7 +989,7 @@ async function sugerir() {
   if (manual && !Object.values(objetivo).some((v) => v > 0)) return toast('Pon al menos las calorías o algún macro');
   try {
     cargando(true, FRASES.receta);
-    const { recetas } = await sugerirRecetas(S.nevera, objetivo, manual);
+    const { recetas } = await sugerirRecetas(S.nevera, objetivo, manual, S.nevera.filter((a) => obligatorios.has(a.id)).map((a) => a.nombre));
     S.recetas = recetas.map((x) => ({
       nombre: String(x.nombre), emoji: String(x.emoji).slice(0, 8), minutos: Math.round(num(x.minutos)),
       kcal: Math.round(num(x.kcal)), proteina: Math.round(num(x.proteina)), carbos: Math.round(num(x.carbos)), grasas: Math.round(num(x.grasas)),
@@ -1014,6 +1022,10 @@ document.addEventListener('click', (e) => {
   else if (d.accion === 'manual') abrirAlimento({ nombre: '' });
   else if (d.accion === 'compartir') abrirCompartir();
   else if (d.exportar !== undefined) exportarDatos();
+  else if (d.obligatorio) {
+    obligatorios.has(d.obligatorio) ? obligatorios.delete(d.obligatorio) : obligatorios.add(d.obligatorio);
+    pintarObligatorios();
+  }
   else if (d.editarPerfil !== undefined) abrirEditar();
   else if (d.cambiarFoto !== undefined) $('#foto-perfil').click();
   else if (d.quitarFoto !== undefined) {

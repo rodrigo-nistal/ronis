@@ -96,7 +96,8 @@ kcal en kcal; proteina, carbos y grasas en gramos.` },
 }
 
 // r: kcal y macros objetivo. manual = los ha elegido el usuario (0 = sin preferencia); si no, es lo que le falta hoy.
-export function sugerirRecetas(nevera, r, manual = false) {
+// obligatorios: nombres de alimentos que las 3 recetas tienen que llevar sí o sí.
+export function sugerirRecetas(nevera, r, manual = false, obligatorios = []) {
   const lista = nevera.map((a) => `- id=${a.id} | ${a.nombre} | por 100 g: ${a.kcal} kcal, P ${a.proteina} g, C ${a.carbos} g, G ${a.grasas} g`).join('\n');
   const pide = [r.kcal && `${r.kcal} kcal`, r.proteina && `${r.proteina} g de proteína`, r.carbos && `${r.carbos} g de carbohidratos`, r.grasas && `${r.grasas} g de grasa`]
     .filter(Boolean).join(', ');
@@ -112,7 +113,7 @@ ${margen}
 
 Reglas:
 - En ingredientes, los de la nevera llevan enNevera=true y su id exacto; los demás enNevera=false e id "".
-- Puedes proponer recetas a las que falten como mucho 2 ingredientes que no estén en la nevera; ponlos en faltan.
+${obligatorios.length ? `- OBLIGATORIO: las 3 recetas tienen que llevar sí o sí ${obligatorios.join(', ')}, en una cantidad que se note en el plato.\n` : ''}- Puedes proponer recetas a las que falten como mucho 2 ingredientes que no estén en la nevera; ponlos en faltan.
 - Sal, especias, hierbas y condimentos secos no cuentan como ingredientes: van en especias y nunca en faltan.
 - El objetivo del usuario es conservar o ganar masa muscular: prioriza recetas con buena cantidad de proteína.
 - kcal y macros son de la receta completa, calculados con los valores dados (incluye el aceite si lo usas).

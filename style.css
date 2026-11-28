@@ -229,6 +229,9 @@ details[open] ol { animation: entrar .35s var(--ease); }
 .ficha-editar { margin-top: 10px; }
 .valor-fijo { margin-left: auto; color: var(--mut); font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
+.chips.envolver { flex-wrap: wrap; overflow: visible; }
+#chips-obligatorios .chip[aria-pressed="true"] { background: var(--lima); color: #000; }
+
 /* Cantidades y lista de la compra */
 .alimento.agotado { opacity: .5; }
 .alimento.agotado .pie small { color: var(--naranja); }
