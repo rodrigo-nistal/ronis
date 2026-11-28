@@ -94,10 +94,11 @@
   <section class="vista" id="perfil">
     <header class="cab"><div><p class="marca" id="perfil-nombre">Ronis</p><h1>Mi objetivo</h1></div></header>
     <div class="ficha">
-      <button type="button" class="ficha-foto" data-cambiar-foto aria-label="Cambiar foto de perfil"></button>
+      <button type="button" class="ficha-foto" data-editar-perfil aria-label="Editar perfil"></button>
       <b id="ficha-nombre">Tu nombre</b>
+      <small id="ficha-usuario" class="ficha-usuario"></small>
       <small id="ficha-sub"></small>
-      <button type="button" class="enlace" data-quitar-foto hidden>Quitar foto</button>
+      <button type="button" class="chip chip-peq ficha-editar" data-editar-perfil>Editar perfil</button>
       <input type="file" id="foto-perfil" accept="image/*" hidden>
     </div>
     <div id="cuenta-seccion" hidden>
@@ -107,7 +108,6 @@
     <form id="form-perfil" novalidate>
       <p class="cab-seccion">Datos personales</p>
       <div class="tarjeta lista campos">
-        <label class="fila"><span class="ico" style="--c:#8e8e93" data-icon="usuario"></span><b>Nombre</b><input name="nombre" placeholder="Tu nombre" maxlength="30" autocomplete="given-name" enterkeyhint="next"></label>
         <label class="fila"><span class="ico" style="--c:#5e5ce6" data-icon="usuario"></span><b>Sexo</b><select name="sexo"><option value="h">Hombre</option><option value="m">Mujer</option></select></label>
         <label class="fila"><span class="ico" style="--c:#ff375f" data-icon="tarta"></span><b>Edad</b><input name="edad" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="Obligatorio" required><em>años</em></label>
         <label class="fila"><span class="ico" style="--c:#0a84ff" data-icon="regla"></span><b>Altura</b><input name="altura" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="Obligatorio" required><em>cm</em></label>
@@ -180,6 +180,7 @@
 <dialog id="dlg-login" class="hoja" aria-label="Cuenta"></dialog>
 <dialog id="dlg-compartir" class="hoja" aria-label="Compartir alimentos"></dialog>
 <dialog id="dlg-codigo" class="hoja" aria-label="Código de barras"></dialog>
+<dialog id="dlg-editar" class="hoja" aria-label="Editar perfil"></dialog>
 
 <div id="cargando" hidden role="status" aria-live="polite">
   <div class="cargando-mascota" data-mascota></div>

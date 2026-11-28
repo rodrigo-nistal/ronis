@@ -268,10 +268,46 @@ const avatar = (clase = '') => (S.perfil?.foto
 function pintarAvatares() {
   $('.avatar-hoy').innerHTML = avatar('peq');
   $('.tabbar [data-ir="perfil"]').innerHTML = `${S.perfil?.foto ? avatar('tab') : ICON.usuario}Perfil`;
-  $('.ficha-foto').innerHTML = `${avatar('grande')}<span class="ficha-camara">${ICON.camara}</span>`;
+  for (const b of $$('.ficha-foto')) b.innerHTML = `${avatar('grande')}<span class="ficha-camara">${ICON.camara}</span>`; // ficha y hoja de editar
+  for (const b of $$('[data-quitar-foto]')) b.hidden = !S.perfil?.foto;
   $('#ficha-nombre').textContent = S.perfil?.nombre || 'Tu nombre';
+  $('#ficha-usuario').textContent = S.perfil?.usuario ? `@${S.perfil.usuario}` : '';
   $('#ficha-sub').textContent = cuenta?.email || (nubeConfigurada() ? 'Sin cuenta: inicia sesión abajo' : '');
-  $('[data-quitar-foto]').hidden = !S.perfil?.foto;
+}
+
+// Hoja «Editar perfil»: foto, nombre (el que se ve), usuario (@) y email (solo lectura, es el de la cuenta).
+function abrirEditar() {
+  if (!S.perfil) return toast('Guarda primero tu objetivo y luego personaliza tu perfil');
+  $('#dlg-editar').innerHTML = `${cabHoja('Editar perfil')}
+    <div class="ficha">
+      <button type="button" class="ficha-foto" data-cambiar-foto aria-label="Cambiar foto de perfil"></button>
+      <button type="button" class="enlace" data-cambiar-foto>Cambiar foto</button>
+      <button type="button" class="enlace rojo" data-quitar-foto>Quitar foto</button>
+    </div>
+    <form id="form-editar" novalidate>
+      <div class="tarjeta lista campos">
+        <label class="fila"><b>Nombre</b><input name="nombre" maxlength="30" autocomplete="name" placeholder="Cómo te llamas" enterkeyhint="next" value="${esc(S.perfil.nombre)}"></label>
+        <label class="fila"><b>Usuario</b><input name="usuario" maxlength="21" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="@tu_usuario" enterkeyhint="done" value="${S.perfil.usuario ? `@${esc(S.perfil.usuario)}` : ''}"></label>
+        <div class="fila"><b>Email</b><span class="valor-fijo">${esc(cuenta?.email || 'Sin cuenta')}</span></div>
+      </div>
+      <p class="nota">El <b>nombre</b> es el que ves en la app. El <b>usuario</b> es tu @: minúsculas, números, punto o guion bajo. El <b>email</b> es el de tu cuenta y solo sirve para entrar.</p>
+      <button class="btn-blanco">Guardar</button>
+    </form>`;
+  pintarAvatares();
+  $('#dlg-editar').showModal();
+}
+function guardarEditar(f) {
+  const nombre = f.nombre.value.trim().replace(/\s+/g, ' ');
+  const usuario = f.usuario.value.trim().replace(/^@/, '').toLowerCase();
+  if (!nombre) return toast('Escribe tu nombre');
+  if (usuario && !/^[a-z0-9._]{3,20}$/.test(usuario)) return toast('El usuario: de 3 a 20 letras sin tildes, números, punto o guion bajo');
+  Object.assign(S.perfil, { nombre, usuario: usuario || null });
+  if (!guardar()) return;
+  $('#dlg-editar').close();
+  pintarAvatares();
+  $('#perfil-nombre').textContent = nombre; // sin recargar el formulario: no se pierden cambios sin guardar
+  estadoMascota('salta');
+  toast('Perfil actualizado ✓');
 }
 async function cambiarFotoPerfil(archivo) {
   if (!S.perfil) return toast('Guarda primero tu perfil con «Guardar objetivo»');
@@ -381,7 +417,7 @@ function renderRecetas() {
 
 function renderPerfil() {
   const f = $('#form-perfil'), p = S.perfil || {};
-  for (const k of ['nombre', 'altura', 'peso', 'edad', 'sexo', 'reposo', 'ajuste', 'experiencia']) if (p[k] != null) f[k].value = String(p[k] || '').replace('.', ',');
+  for (const k of ['altura', 'peso', 'edad', 'sexo', 'reposo', 'ajuste', 'experiencia']) if (p[k] != null) f[k].value = String(p[k] || '').replace('.', ',');
   f.pasos.value = p.pasos ?? '';
   f.fuerza.value = p.fuerza ?? 3;
   if (p.objetivo) f.querySelector(`[value="${p.objetivo}"]`).checked = true;
@@ -578,7 +614,7 @@ function renderEntrenos() {
 function leerPerfil() {
   const f = $('#form-perfil');
   return {
-    nombre: f.nombre.value.trim(), altura: num(f.altura.value), peso: num(f.peso.value), edad: num(f.edad.value),
+    nombre: S.perfil?.nombre || '', usuario: S.perfil?.usuario || null, altura: num(f.altura.value), peso: num(f.peso.value), edad: num(f.edad.value),
     sexo: f.sexo.value, reposo: num(f.reposo.value), pasos: num(f.pasos.value), objetivo: f.objetivo.value,
     ajuste: num(f.ajuste.value), experiencia: f.experiencia.value, fuerza: num(f.fuerza.value),
     correccion: S.perfil?.correccion || 0, grasa: S.perfil?.grasa || 0, foto: S.perfil?.foto || null,
@@ -978,6 +1014,7 @@ document.addEventListener('click', (e) => {
   else if (d.accion === 'manual') abrirAlimento({ nombre: '' });
   else if (d.accion === 'compartir') abrirCompartir();
   else if (d.exportar !== undefined) exportarDatos();
+  else if (d.editarPerfil !== undefined) abrirEditar();
   else if (d.cambiarFoto !== undefined) $('#foto-perfil').click();
   else if (d.quitarFoto !== undefined) {
     S.perfil.foto = null;
@@ -1144,6 +1181,10 @@ $('#dlg-login').addEventListener('submit', async (e) => {
   }
 });
 
+$('#dlg-editar').addEventListener('submit', (e) => {
+  e.preventDefault();
+  guardarEditar(e.target);
+});
 $('#foto-perfil').addEventListener('change', (e) => {
   const archivo = e.target.files[0];
   e.target.value = '';
@@ -1169,7 +1210,6 @@ $('#archivo').addEventListener('change', (e) => {
 $('#form-perfil').addEventListener('input', (e) => {
   const f = e.currentTarget;
   e.target.closest('.fila')?.classList.remove('error');
-  if (e.target.name === 'nombre') $('#ficha-nombre').textContent = e.target.value.trim() || 'Tu nombre';
   if (e.target.name === 'key') return mostrarProveedor();
   if (e.target.id === 'ajuste-rango') f.ajuste.value = e.target.value;
   if (e.target.name === 'objetivo') f.ajuste.value = ''; // al cambiar de objetivo se vuelve a lo recomendado
