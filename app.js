@@ -260,7 +260,34 @@ async function reducir(file, max, calidad) {
 }
 
 // ---------- Vistas ----------
+// ---------- Foto y nombre de la cuenta ----------
+// Círculo con la foto de perfil o, si no hay, la inicial del nombre.
+const avatar = (clase = '') => (S.perfil?.foto
+  ? `<img class="avatar ${clase}" src="${esc(S.perfil.foto)}" alt="">`
+  : `<span class="avatar ${clase}" aria-hidden="true">${S.perfil?.nombre ? esc(S.perfil.nombre.trim()[0].toUpperCase()) : ICON.usuario}</span>`);
+function pintarAvatares() {
+  $('.avatar-hoy').innerHTML = avatar('peq');
+  $('.tabbar [data-ir="perfil"]').innerHTML = `${S.perfil?.foto ? avatar('tab') : ICON.usuario}Perfil`;
+  $('.ficha-foto').innerHTML = `${avatar('grande')}<span class="ficha-camara">${ICON.camara}</span>`;
+  $('#ficha-nombre').textContent = S.perfil?.nombre || 'Tu nombre';
+  $('#ficha-sub').textContent = cuenta?.email || (nubeConfigurada() ? 'Sin cuenta: inicia sesión abajo' : '');
+  $('[data-quitar-foto]').hidden = !S.perfil?.foto;
+}
+async function cambiarFotoPerfil(archivo) {
+  if (!S.perfil) return toast('Guarda primero tu perfil con «Guardar objetivo»');
+  try {
+    S.perfil.foto = await reducir(archivo, 320, 0.8); // pequeña: se guarda y se sincroniza con el resto de datos
+  } catch {
+    return toast('No he podido abrir esa foto');
+  }
+  if (!guardar()) return;
+  pintarAvatares();
+  estadoMascota('salta');
+  toast('Foto de perfil guardada 📸');
+}
+
 function ir(vista) {
+  pintarAvatares();
   for (const s of $$('.vista')) s.classList.toggle('activa', s.id === vista);
   for (const b of $$('[data-ir]')) b.classList.toggle('activa', b.dataset.ir === vista);
   history.replaceState(null, '', '#' + vista);
@@ -372,10 +399,11 @@ function mostrarProveedor() {
   $('#ia-proveedor').textContent = { gemini: 'Gemini · gratis', claude: 'Claude' }[proveedor(key)] || 'Sin clave';
 }
 function renderCuenta() {
+  pintarAvatares();
   $('#cuenta-seccion').hidden = !nubeConfigurada();
   if (!nubeConfigurada()) return;
   $('#cuenta').innerHTML = cuenta
-    ? `<div class="fila">${ico('#0a84ff', ICON.usuario)}<div><b>${esc(cuenta.email)}</b><small>${esc(estadoNube || 'Sincronizado')}</small></div></div>
+    ? `<div class="fila">${avatar('fila')}<div><b>${esc(S.perfil?.nombre || cuenta.email)}</b><small>${esc(cuenta.email)} · ${esc(estadoNube || 'Sincronizado')}</small></div></div>
        <button type="button" class="fila boton-rojo" data-salir>Cerrar sesión</button>`
     : `<button type="button" class="fila" data-abrir-login>${ico('#0a84ff', ICON.usuario)}<div><b>Iniciar sesión</b>
          <small>${esc(estadoNube || 'Guarda tus datos en la nube y úsalos en todos tus dispositivos')}</small></div>${ICON.chevron}</button>`;
@@ -553,7 +581,7 @@ function leerPerfil() {
     nombre: f.nombre.value.trim(), altura: num(f.altura.value), peso: num(f.peso.value), edad: num(f.edad.value),
     sexo: f.sexo.value, reposo: num(f.reposo.value), pasos: num(f.pasos.value), objetivo: f.objetivo.value,
     ajuste: num(f.ajuste.value), experiencia: f.experiencia.value, fuerza: num(f.fuerza.value),
-    correccion: S.perfil?.correccion || 0, grasa: S.perfil?.grasa || 0,
+    correccion: S.perfil?.correccion || 0, grasa: S.perfil?.grasa || 0, foto: S.perfil?.foto || null,
   };
 }
 const kg = (v) => {
@@ -950,6 +978,11 @@ document.addEventListener('click', (e) => {
   else if (d.accion === 'manual') abrirAlimento({ nombre: '' });
   else if (d.accion === 'compartir') abrirCompartir();
   else if (d.exportar !== undefined) exportarDatos();
+  else if (d.cambiarFoto !== undefined) $('#foto-perfil').click();
+  else if (d.quitarFoto !== undefined) {
+    S.perfil.foto = null;
+    if (guardar()) { pintarAvatares(); toast('Foto quitada'); }
+  }
   else if (d.accion === 'codigo') abrirCodigo();
   else if (d.faltan) anadirACompra(S.recetas[+d.faltan].faltan);
   else if (d.comprado) {
@@ -1111,6 +1144,11 @@ $('#dlg-login').addEventListener('submit', async (e) => {
   }
 });
 
+$('#foto-perfil').addEventListener('change', (e) => {
+  const archivo = e.target.files[0];
+  e.target.value = '';
+  if (archivo) cambiarFotoPerfil(archivo);
+});
 $('#codigo-archivo').addEventListener('change', (e) => {
   const archivo = e.target.files[0];
   e.target.value = '';
@@ -1131,6 +1169,7 @@ $('#archivo').addEventListener('change', (e) => {
 $('#form-perfil').addEventListener('input', (e) => {
   const f = e.currentTarget;
   e.target.closest('.fila')?.classList.remove('error');
+  if (e.target.name === 'nombre') $('#ficha-nombre').textContent = e.target.value.trim() || 'Tu nombre';
   if (e.target.name === 'key') return mostrarProveedor();
   if (e.target.id === 'ajuste-rango') f.ajuste.value = e.target.value;
   if (e.target.name === 'objetivo') f.ajuste.value = ''; // al cambiar de objetivo se vuelve a lo recomendado

@@ -16,7 +16,7 @@
 
   <section class="vista" id="hoy">
     <header class="cab">
-      <div><p class="marca" id="hoy-nombre">Ronis</p><h1>Hoy</h1></div>
+      <div><p class="marca"><button class="avatar-hoy" data-ir="perfil" aria-label="Ir a tu perfil"></button><span id="hoy-nombre">Ronis</span></p><h1>Hoy</h1></div>
       <p class="fecha" id="hoy-fecha"></p>
     </header>
     <div class="anillo-wrap">
@@ -93,6 +93,13 @@
 
   <section class="vista" id="perfil">
     <header class="cab"><div><p class="marca" id="perfil-nombre">Ronis</p><h1>Mi objetivo</h1></div></header>
+    <div class="ficha">
+      <button type="button" class="ficha-foto" data-cambiar-foto aria-label="Cambiar foto de perfil"></button>
+      <b id="ficha-nombre">Tu nombre</b>
+      <small id="ficha-sub"></small>
+      <button type="button" class="enlace" data-quitar-foto hidden>Quitar foto</button>
+      <input type="file" id="foto-perfil" accept="image/*" hidden>
+    </div>
     <div id="cuenta-seccion" hidden>
       <p class="cab-seccion">Cuenta</p>
       <div class="tarjeta lista campos" id="cuenta"></div>

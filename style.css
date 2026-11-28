@@ -201,6 +201,30 @@ details[open] ol { animation: entrar .35s var(--ease); }
 
 .prot-comida { display: block; text-align: right; color: var(--lila) !important; font-size: 12px; }
 
+/* Foto y nombre de la cuenta */
+.avatar {
+  width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; display: inline-grid; place-items: center;
+  background: linear-gradient(145deg, var(--lima), #7fd34e); color: #000; font-weight: 800; font-size: 15px; overflow: hidden;
+}
+.avatar .ic { width: 60%; height: 60%; }
+.avatar.peq { width: 30px; height: 30px; font-size: 14px; }
+.avatar.tab { width: 26px; height: 26px; font-size: 12px; }
+.tabbar button.activa .avatar.tab { box-shadow: 0 0 0 2px #fff; }
+.avatar.grande { width: 96px; height: 96px; font-size: 42px; box-shadow: 0 8px 30px rgb(200 245 80 / .25); }
+.avatar.fila { width: 30px; height: 30px; font-size: 13px; }
+.marca { display: flex; align-items: center; gap: 8px; }
+.avatar-hoy { padding: 0; border: 0; background: none; display: grid; }
+.ficha { display: grid; justify-items: center; text-align: center; margin: 0 0 6px; }
+.ficha-foto { position: relative; padding: 0; border: 0; background: none; border-radius: 50%; margin-bottom: 10px; }
+.ficha-camara {
+  position: absolute; right: -2px; bottom: -2px; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center;
+  background: #2c2c2e; color: #fff; border: 3px solid var(--bg);
+}
+.ficha-camara .ic { width: 16px; height: 16px; }
+.ficha b { font-size: 22px; font-weight: 800; }
+.ficha small { color: var(--mut); font-size: 14px; margin-top: 2px; }
+.ficha .enlace { padding: 6px 0 0; font-size: 14px; }
+
 /* Cantidades y lista de la compra */
 .alimento.agotado { opacity: .5; }
 .alimento.agotado .pie small { color: var(--naranja); }
