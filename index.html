@@ -35,7 +35,10 @@
   <section class="vista" id="nevera">
     <header class="cab">
       <h1>Mi nevera</h1>
-      <button class="icono redondo" data-accion="manual" aria-label="Añadir alimento a mano" data-icon="mas"></button>
+      <div class="botones-cab">
+        <button class="icono redondo" data-accion="compartir" aria-label="Compartir alimentos" data-icon="compartir"></button>
+        <button class="icono redondo" data-accion="manual" aria-label="Añadir alimento a mano" data-icon="mas"></button>
+      </div>
     </header>
     <button class="btn-blanco" data-escanear="auto"><span data-icon="escanear"></span>Escanear alimento</button>
     <div class="dos">
@@ -156,6 +159,7 @@
 <dialog id="dlg-entreno" class="hoja" aria-label="Nuevo entrenamiento"></dialog>
 <dialog id="dlg-grasa" class="hoja" aria-label="Calcula tu porcentaje de grasa"></dialog>
 <dialog id="dlg-login" class="hoja" aria-label="Cuenta"></dialog>
+<dialog id="dlg-compartir" class="hoja" aria-label="Compartir alimentos"></dialog>
 
 <div id="cargando" hidden role="status" aria-live="polite">
   <div class="cargando-mascota" data-mascota></div>

@@ -179,6 +179,29 @@ export function resumenSemana(h) {
 // ¿Ese balance va en la dirección del objetivo? (mantener: ±200 kcal)
 export const balanceBueno = (objetivo, b) => (objetivo === 'deficit' ? b <= 0 : objetivo === 'superavit' ? b >= 0 : Math.abs(b) <= 200);
 
+// ---------- Compartir alimentos por enlace ----------
+// Nombre y valores por 100 g (sin fotos) en JSON compacto codificado en base64 apto para URL.
+export function codificarAlimentos(lista) {
+  const json = JSON.stringify(lista.map((a) => [a.nombre, a.kcal, a.proteina, a.carbos, a.grasas, a.estimado ? 1 : 0]));
+  return btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+// Acepta el enlace entero o solo el código. Devuelve null si no es válido. Los datos vienen de fuera: se limpian.
+export function decodificarAlimentos(texto) {
+  const codigo = String(texto ?? '').match(/importar=([A-Za-z0-9_-]+)/)?.[1] ?? String(texto ?? '').trim();
+  try {
+    const bin = atob(codigo.replace(/-/g, '+').replace(/_/g, '/'));
+    const lista = JSON.parse(new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0))));
+    if (!Array.isArray(lista)) return null;
+    const n = (v) => Math.max(0, Math.min(1000, Math.round((Number(v) || 0) * 10) / 10));
+    const ok = lista.slice(0, 300).filter((x) => Array.isArray(x) && typeof x[0] === 'string' && x[0].trim());
+    return ok.length ? ok.map(([nombre, kcal, proteina, carbos, grasas, estimado]) =>
+      ({ nombre: nombre.trim().slice(0, 40), kcal: n(kcal), proteina: n(proteina), carbos: n(carbos), grasas: n(grasas), estimado: Boolean(estimado) })) : null;
+  } catch {
+    return null;
+  }
+}
+
 // items: [{ food: valores por 100 g, gramos }]; el aceite cuenta como grasa pura (9 kcal/g).
 export function nutrientes(items, aceite = 0) {
   const t = CERO();

@@ -1,7 +1,7 @@
 import {
   bmr, objetivos, nutrientes, sumar, kcalEntreno, gastoBase, recomendado, ajusteDiario, proyeccion,
   tendencia, calibrar, diasEntre, grasaNavy, rangoGrasa, RANGOS_GRASA, PREPARACION, ENTRENOS,
-  historial, resumenSemana, balanceBueno,
+  historial, resumenSemana, balanceBueno, codificarAlimentos, decodificarAlimentos,
 } from './calc.js';
 import { analizarFoto, sugerirRecetas, mensajeError, proveedor } from './ai.js';
 import { nubeConfigurada, usuario, entrar, crearCuenta, salir, bajar, subir, mensajeNube } from './nube.js';
@@ -46,6 +46,7 @@ const ICON = {
   correr: P('<circle cx="14" cy="4" r="2"/><path d="M6 20l4-5 3 2 1-5 3 3h3M9 9l3-2 2 1 0 4"/>'),
   llave: P('<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/>'),
   pesa: P('<path d="M6 7v10M18 7v10M3 10v4M21 10v4M6 12h12"/>'),
+  compartir: P('<path d="M12 3v12M8 7l4-4 4 4M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>'),
   grafica: P('<path d="M3 20h18M6 16v-4M11 16V6M16 16v-7M21 16v-2"/>'),
   cinta: P('<ellipse cx="12" cy="9" rx="9" ry="4"/><path d="M3 9v5c0 2.2 4 4 9 4s9-1.8 9-4V9M8 17v-2M12 18v-3M16 17v-2"/>'),
   plancha: P('<path d="M3 14h18l-2 5H5zM8 10c0-2 1-2 1-4M12 10c0-2 1-2 1-4M16 10c0-2 1-2 1-4"/>'),
@@ -712,6 +713,66 @@ function abrirAlimento(a) {
   $('#dlg-alimento').showModal();
 }
 
+// ---------- Compartir alimentos ----------
+function abrirCompartir() {
+  $('#dlg-compartir').innerHTML = `${cabHoja('Compartir alimentos')}
+    <p class="cab-seccion">Enviar</p>
+    ${S.nevera.length
+      ? `<div class="tarjeta lista campos">${S.nevera.map((a) => `<label class="fila switch">${foto(a, 'peq')}<b>${esc(a.nombre)}</b>
+          <input type="checkbox" role="switch" value="${a.id}" checked aria-label="Enviar ${esc(a.nombre)}"></label>`).join('')}</div>
+        <button class="btn-blanco" data-enviar-alimentos>${ICON.compartir}Compartir enlace</button>
+        <p class="nota">Se envían el nombre y los valores por 100 g, sin fotos.</p>`
+      : '<p class="vacio">Tu nevera está vacía.</p>'}
+    <p class="cab-seccion">Recibir</p>
+    <div class="tarjeta lista campos"><label class="fila"><b>Enlace</b>
+      <input id="enlace-recibido" placeholder="Pega aquí el enlace" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done"></label></div>
+    <button class="btn-gris ancho" data-recibir-alimentos>Ver alimentos del enlace</button>
+    <p class="nota">En iPhone, si el enlace se abre en Safari en vez de en la app, cópialo y pégalo aquí.</p>`;
+  $('#dlg-compartir').showModal();
+}
+async function enviarAlimentos() {
+  const ids = $$('#dlg-compartir input[type="checkbox"]:checked').map((i) => i.value);
+  const lista = S.nevera.filter((a) => ids.includes(a.id));
+  if (!lista.length) return toast('Elige al menos un alimento');
+  const url = `${location.origin}${location.pathname}#importar=${codificarAlimentos(lista)}`;
+  const texto = `Te paso ${lista.length} alimento${lista.length > 1 ? 's' : ''} de mi nevera de Ronis 🧊`;
+  if (navigator.share) {
+    try { return await navigator.share({ title: 'Ronis', text: texto, url }); }
+    catch (e) { if (e.name === 'AbortError') return; } // canceló el menú de compartir
+  }
+  try {
+    await navigator.clipboard.writeText(`${texto}\n${url}`);
+    toast('Enlace copiado: pégalo en WhatsApp');
+  } catch {
+    prompt('Copia este enlace:', url);
+  }
+}
+let recibidos = [];
+function mostrarRecibidos(lista) {
+  recibidos = lista;
+  const tengo = new Set(S.nevera.map((a) => a.nombre.toLowerCase()));
+  const d = $('#dlg-compartir');
+  d.innerHTML = `${cabHoja('Añadir a tu nevera')}
+    <p class="sub centro">Te han pasado ${lista.length} alimento${lista.length > 1 ? 's' : ''}. Los que ya tienes salen desmarcados.</p>
+    <div class="tarjeta lista campos">${lista.map((a, i) => {
+      const ya = tengo.has(a.nombre.toLowerCase());
+      return `<label class="fila switch"><div><b>${esc(a.nombre)}</b><small>${ya ? 'Ya lo tienes · ' : ''}${dec(a.kcal, 0)} kcal · P ${dec(a.proteina)} g por 100 g</small></div>
+        <input type="checkbox" role="switch" value="${i}" ${ya ? '' : 'checked'} aria-label="Añadir ${esc(a.nombre)}"></label>`;
+    }).join('')}</div>
+    <button class="btn-blanco" data-anadir-recibidos>Añadir a mi nevera</button>`;
+  if (!d.open) d.showModal();
+}
+function anadirRecibidos() {
+  const nuevos = $$('#dlg-compartir input[type="checkbox"]:checked').map((i) => ({ ...recibidos[+i.value], id: uid() }));
+  if (!nuevos.length) return toast('No has elegido ninguno');
+  S.nevera.unshift(...nuevos);
+  if (!guardar()) return;
+  $('#dlg-compartir').close();
+  ir('nevera');
+  estadoMascota('salta');
+  toast(`${nuevos.length} alimento${nuevos.length > 1 ? 's' : ''} añadido${nuevos.length > 1 ? 's' : ''} a tu nevera 🧊`);
+}
+
 let modo = 'auto';
 async function escanear(file) {
   try {
@@ -766,6 +827,12 @@ document.addEventListener('click', (e) => {
   else if (d.accion === 'registrar') abrirRegistro();
   else if (d.accion === 'confirmar-registro') confirmarRegistro();
   else if (d.accion === 'manual') abrirAlimento({ nombre: '' });
+  else if (d.accion === 'compartir') abrirCompartir();
+  else if (d.enviarAlimentos !== undefined) enviarAlimentos();
+  else if (d.recibirAlimentos !== undefined) {
+    const lista = decodificarAlimentos($('#enlace-recibido').value);
+    lista ? mostrarRecibidos(lista) : toast('Ese enlace no es válido. Cópialo entero desde el mensaje.');
+  } else if (d.anadirRecibidos !== undefined) anadirRecibidos();
   else if (d.escanear) { modo = d.escanear; $('#archivo').click(); }
   else if (d.alimento) abrirAlimento(alimento(d.alimento));
   else if (d.sugerir !== undefined) sugerir();
@@ -970,8 +1037,15 @@ addEventListener('pointermove', (e) => {
 for (const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin', ICON[el.dataset.icon]);
 for (const el of $$('[data-mascota]')) el.insertAdjacentHTML('afterbegin', mascota(el.dataset.mascota === 'cabeza'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// Enlace de alimentos compartidos (#importar=…): se quita de la dirección y se ofrece añadirlos.
+const enlaceRecibido = location.hash.match(/^#importar=(.+)/)?.[1];
+if (enlaceRecibido) history.replaceState(null, '', '#nevera');
 const inicial = location.hash.slice(1);
 if (!S.perfil) { ir('perfil'); setTimeout(() => toast('¡Hola! Soy Ronis 👋 Cuéntame un poco de ti'), 500); }
 else if (S.perfil.pasos == null) { ir('perfil'); setTimeout(() => toast('Añade tu media de pasos diarios para ajustar tus calorías'), 500); }
 else ir(['hoy', 'nevera', 'recetas', 'progreso', 'perfil'].includes(inicial) ? inicial : 'hoy');
+if (enlaceRecibido) {
+  const lista = decodificarAlimentos(enlaceRecibido);
+  lista ? mostrarRecibidos(lista) : setTimeout(() => toast('El enlace de alimentos no es válido'), 600);
+}
 iniciarNube();
