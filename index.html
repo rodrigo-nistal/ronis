@@ -63,6 +63,11 @@
       <label><input type="radio" name="modo-receta" value="restante" checked>Lo que me falta</label>
       <label><input type="radio" name="modo-receta" value="manual">Elegir macros</label>
     </div>
+    <div class="seg" role="radiogroup" aria-label="Dulce o salado">
+      <label><input type="radio" name="sabor-receta" value="" checked>Da igual</label>
+      <label><input type="radio" name="sabor-receta" value="salado">🧂 Salado</label>
+      <label><input type="radio" name="sabor-receta" value="dulce">🍯 Dulce</label>
+    </div>
     <p class="sub" id="recetas-margen"></p>
     <div id="macros-receta" hidden>
       <div class="tarjeta lista campos">
@@ -79,6 +84,7 @@
       <p class="nota">Opcional. Toca los que quieras sí o sí en las recetas.</p>
     </div>
     <div id="lista-recetas"></div>
+    <div id="sugeridos"></div>
   </section>
 
   <section class="vista" id="progreso">

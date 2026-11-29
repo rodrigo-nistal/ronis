@@ -3,7 +3,7 @@ import {
   tendencia, calibrar, diasEntre, grasaNavy, rangoGrasa, RANGOS_GRASA, PREPARACION, ENTRENOS,
   historial, resumenSemana, balanceBueno, codificarAlimentos, decodificarAlimentos,
 } from './calc.js';
-import { analizarFoto, sugerirRecetas, mensajeError, proveedor } from './ai.js';
+import { analizarFoto, sugerirRecetas, recomendarCompra, mensajeError, proveedor } from './ai.js';
 import { nubeConfigurada, usuario, entrar, crearCuenta, salir, bajar, subir, mensajeNube } from './nube.js';
 import { mascota, cinta } from './mascota.js';
 
@@ -94,7 +94,7 @@ function explotarRonis(boton) {
 
 // ---------- Estado ----------
 // shortcut: todo va en localStorage (~5 MB) con fotos en miniatura; pasar a IndexedDB si la nevera supera ~100 alimentos.
-const VACIO = () => ({ perfil: null, nevera: [], dias: {}, favoritas: [], recetas: [], entrenos: [], hechos: {}, pesos: {}, medidas: {}, compra: [] });
+const VACIO = () => ({ perfil: null, nevera: [], dias: {}, favoritas: [], recetas: [], entrenos: [], hechos: {}, pesos: {}, medidas: {}, compra: [], sugeridos: [] });
 const S = Object.assign(VACIO(), JSON.parse(localStorage.getItem('ronis') || '{}'));
 function guardar() {
   try {
@@ -389,6 +389,37 @@ function renderNevera() {
     + `<label class="fila anadir"><span class="mas-verde">${ICON.mas}</span><input id="compra-input" placeholder="Añadir a la lista" autocomplete="off" enterkeyhint="done" maxlength="40"></label>`;
 }
 
+// Alimentos que la IA recomienda comprar porque combinan con tu nevera.
+function pintarSugeridos() {
+  const enLista = new Set(S.compra.map((c) => c.nombre.toLowerCase()));
+  $('#sugeridos').innerHTML = S.sugeridos.length
+    ? `<p class="cab-seccion">Te vendría bien comprar</p>
+      <div class="tarjeta lista">${S.sugeridos.map((s, i) => {
+        const ya = enLista.has(s.nombre.toLowerCase());
+        return `<div class="fila"><span class="emoji">${esc(s.emoji)}</span><div><b>${esc(s.nombre)}</b><small class="motivo">${esc(s.motivo)}</small></div>
+          <button class="chip chip-peq ${ya ? 'hecho' : ''}" data-sugerido="${i}" ${ya ? 'disabled' : ''}>${ya ? '✓ En la lista' : '+ A la compra'}</button></div>`;
+      }).join('')}</div>
+      <button class="btn-gris ancho" data-recomendar>${ICON.carro}Otras ideas de compra</button>`
+    : `<button class="btn-gris ancho" data-recomendar>${ICON.carro}¿Qué me conviene comprar?</button>
+      <p class="nota">La IA te recomienda alimentos que combinan con los de tu nevera para hacer recetas mejores.</p>`;
+}
+async function recomendar() {
+  try {
+    cargando(true, ['Mirando tu nevera…', 'Pensando combinaciones…', 'Buscando lo que te falta…']);
+    const { alimentos } = await recomendarCompra(S.nevera, S.perfil?.objetivo);
+    const tengo = new Set(S.nevera.map((a) => a.nombre.toLowerCase()));
+    S.sugeridos = alimentos.map((s) => ({ nombre: String(s.nombre).trim().slice(0, 40), emoji: String(s.emoji).slice(0, 8), motivo: String(s.motivo).slice(0, 160) }))
+      .filter((s) => s.nombre && !tengo.has(s.nombre.toLowerCase())).slice(0, 6);
+    guardar();
+    cargando(false);
+    pintarSugeridos();
+    $('#sugeridos').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch (e) {
+    cargando(false);
+    toast(mensajeError(e));
+  }
+}
+
 const recetaManual = () => $('[name="modo-receta"]:checked').value === 'manual';
 // Ingredientes que las recetas tienen que llevar sí o sí (ids de la nevera; se olvidan al cerrar la app).
 const obligatorios = new Set();
@@ -401,6 +432,7 @@ function renderRecetas() {
   const r = restante(), manual = recetaManual();
   $('#macros-receta').hidden = !manual;
   pintarObligatorios();
+  pintarSugeridos();
   $('#recetas-margen').hidden = manual;
   $('#recetas-margen').textContent = `Te faltan hoy ${fmt(r.kcal)} kcal, ${r.proteina} g de proteína, ${r.carbos} g de carbohidratos y ${r.grasas} g de grasa.`;
   $('#lista-recetas').innerHTML = S.recetas.length
@@ -989,7 +1021,8 @@ async function sugerir() {
   if (manual && !Object.values(objetivo).some((v) => v > 0)) return toast('Pon al menos las calorías o algún macro');
   try {
     cargando(true, FRASES.receta);
-    const { recetas } = await sugerirRecetas(S.nevera, objetivo, manual, S.nevera.filter((a) => obligatorios.has(a.id)).map((a) => a.nombre));
+    const { recetas } = await sugerirRecetas(S.nevera, objetivo, manual, S.nevera.filter((a) => obligatorios.has(a.id)).map((a) => a.nombre),
+      $('[name="sabor-receta"]:checked').value);
     S.recetas = recetas.map((x) => ({
       nombre: String(x.nombre), emoji: String(x.emoji).slice(0, 8), minutos: Math.round(num(x.minutos)),
       kcal: Math.round(num(x.kcal)), proteina: Math.round(num(x.proteina)), carbos: Math.round(num(x.carbos)), grasas: Math.round(num(x.grasas)),
@@ -1022,6 +1055,8 @@ document.addEventListener('click', (e) => {
   else if (d.accion === 'manual') abrirAlimento({ nombre: '' });
   else if (d.accion === 'compartir') abrirCompartir();
   else if (d.exportar !== undefined) exportarDatos();
+  else if (d.recomendar !== undefined) recomendar();
+  else if (d.sugerido) { anadirACompra([S.sugeridos[+d.sugerido].nombre]); pintarSugeridos(); }
   else if (d.obligatorio) {
     obligatorios.has(d.obligatorio) ? obligatorios.delete(d.obligatorio) : obligatorios.add(d.obligatorio);
     pintarObligatorios();

@@ -14,6 +14,7 @@ const num = { type: 'number' };
 const obj = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
 
 const ALIMENTO = obj({ nombre: str, kcal: num, proteina: num, carbos: num, grasas: num, estimado: { type: 'boolean' } });
+const COMPRA = obj({ alimentos: { type: 'array', items: obj({ nombre: str, emoji: str, motivo: str }) } });
 const RECETAS = obj({
   recetas: {
     type: 'array',
@@ -97,7 +98,9 @@ kcal en kcal; proteina, carbos y grasas en gramos.` },
 
 // r: kcal y macros objetivo. manual = los ha elegido el usuario (0 = sin preferencia); si no, es lo que le falta hoy.
 // obligatorios: nombres de alimentos que las 3 recetas tienen que llevar sí o sí.
-export function sugerirRecetas(nevera, r, manual = false, obligatorios = []) {
+// sabor: 'dulce', 'salado' o '' (da igual).
+export function sugerirRecetas(nevera, r, manual = false, obligatorios = [], sabor = '') {
+  const tipo = { dulce: 'DULCES (desayunos, tortitas, porridge, yogur o requesón con fruta, bizcochos o postres fit…)', salado: 'SALADAS (platos principales, cenas, bowls, tostadas saladas…)' }[sabor];
   const lista = nevera.map((a) => `- id=${a.id} | ${a.nombre} | por 100 g: ${a.kcal} kcal, P ${a.proteina} g, C ${a.carbos} g, G ${a.grasas} g`).join('\n');
   const pide = [r.kcal && `${r.kcal} kcal`, r.proteina && `${r.proteina} g de proteína`, r.carbos && `${r.carbos} g de carbohidratos`, r.grasas && `${r.grasas} g de grasa`]
     .filter(Boolean).join(', ');
@@ -113,11 +116,26 @@ ${margen}
 
 Reglas:
 - En ingredientes, los de la nevera llevan enNevera=true y su id exacto; los demás enNevera=false e id "".
-${obligatorios.length ? `- OBLIGATORIO: las 3 recetas tienen que llevar sí o sí ${obligatorios.join(', ')}, en una cantidad que se note en el plato.\n` : ''}- Puedes proponer recetas a las que falten como mucho 2 ingredientes que no estén en la nevera; ponlos en faltan.
+${obligatorios.length ? `- OBLIGATORIO: las 3 recetas tienen que llevar sí o sí ${obligatorios.join(', ')}, en una cantidad que se note en el plato.\n` : ''}${tipo ? `- Las 3 recetas tienen que ser ${tipo}.\n` : ''}- Las 3 recetas tienen que ser claramente distintas entre sí: distinto tipo de plato (por ejemplo bowl, horno o guiso, wrap o tostada, salteado, crema, postre…), distinta forma de cocinar y distinto ingrediente principal${obligatorios.length ? ' (aparte de los obligatorios)' : ''}. Nada de tres versiones del mismo plato.
+- Puedes proponer recetas a las que falten como mucho 2 ingredientes que no estén en la nevera; ponlos en faltan.
 - Sal, especias, hierbas y condimentos secos no cuentan como ingredientes: van en especias y nunca en faltan.
 - El objetivo del usuario es conservar o ganar masa muscular: prioriza recetas con buena cantidad de proteína.
 - kcal y macros son de la receta completa, calculados con los valores dados (incluye el aceite si lo usas).
 - emoji: un único emoji que represente el plato. pasos: cortos y claros. minutos: tiempo total.` }], RECETAS);
+}
+
+// 5 alimentos que no tiene y que combinan con su nevera para hacer recetas mejores y más variadas.
+export function recomendarCompra(nevera, objetivo) {
+  const lista = nevera.map((a) => `- ${a.nombre}`).join('\n') || '(vacía)';
+  const meta = { deficit: 'perder grasa conservando músculo', mantener: 'mantener peso ganando algo de músculo', superavit: 'ganar músculo' }[objetivo] || 'comer mejor';
+  return pedir([{ type: 'text', text: `Eres el nutricionista de la app Ronis. El usuario quiere ${meta} y tiene esto en la nevera:
+${lista}
+
+Recomiéndale 5 alimentos que NO tenga y que combinen bien con los que ya tiene para hacer recetas más completas, ricas y variadas.
+- Prioriza los que aporten proteína o le den variedad (verdura, fruta, un hidrato de calidad, algo para dar sabor).
+- Alimentos normales de supermercado español; nada de especias ni condimentos secos.
+- nombre: corto (por ejemplo "Huevos", "Espinacas", "Queso fresco batido"). emoji: uno solo.
+- motivo: una frase corta en español diciendo con qué de su nevera combina y qué aporta.` }], COMPRA);
 }
 
 export function mensajeError(e) {
