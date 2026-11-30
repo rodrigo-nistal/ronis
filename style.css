@@ -418,6 +418,10 @@ dialog::backdrop { background: rgb(0 0 0 / .6); backdrop-filter: blur(6px); anim
   background: var(--card); border: 0; border-radius: 18px; font-size: 15px; font-weight: 600; transition: background .25s, color .25s, transform .15s;
 }
 .chip .ic { width: 18px; height: 18px; }
+.chip-fav { padding-right: 2px; gap: 0; }
+.chip-fav button { background: none; border: 0; display: flex; align-items: center; gap: 6px; min-height: 36px; font-weight: inherit; }
+.chip-fav .icono { padding: 0 10px 0 8px; }
+.chip-fav .icono .ic { width: 15px; height: 15px; }
 .chip[aria-pressed="true"] { background: #fff; color: #000; }
 .chip-peq { min-height: 30px; padding: 0 12px; font-size: 14px; background: var(--card2); color: var(--lima); }
 /* Interruptor de iOS (51 × 31) */

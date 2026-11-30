@@ -800,7 +800,7 @@ function abrirRegistro(base = {}) {
 function pintarRegistro() {
   const d = $('#dlg-registro');
   d.innerHTML = `${cabHoja('Registrar comida')}
-    ${S.favoritas.length ? `<p class="cab-seccion">Favoritas</p><div class="chips">${S.favoritas.map((f) => `<button class="chip" data-fav="${f.id}">${ICON.marcador}${esc(f.nombre)}</button>`).join('')}</div>` : ''}
+    ${S.favoritas.length ? `<p class="cab-seccion">Favoritas</p><div class="chips">${S.favoritas.map((f) => `<span class="chip chip-fav"><button data-fav="${f.id}">${ICON.marcador}${esc(f.nombre)}</button><button class="icono" data-quitar-fav="${f.id}" aria-label="Quitar ${esc(f.nombre)} de favoritas">${ICON.cerrar}</button></span>`).join('')}</div>` : ''}
     <div class="cab-reg">${foto(alimento(reg.ingredientes[0]?.id))}<input id="reg-nombre" class="campo-titulo" maxlength="60" placeholder="${esc(nombreAuto())}" value="${esc(reg.nombre)}" enterkeyhint="done" aria-label="Nombre de la comida"></div>
     <p class="cab-seccion">Ingredientes</p>
     <div class="tarjeta lista ingredientes">
@@ -1097,7 +1097,10 @@ document.addEventListener('click', (e) => {
     }
   } else if (d.quitar) { reg.ingredientes.splice(+d.quitar, 1); pintarRegistro(); }
   else if (d.prep) { reg.prep = d.prep; reg.aceite = PREPARACION[d.prep]; pintarRegistro(); }
-  else if (d.fav) {
+  else if (d.quitarFav) {
+    const f = S.favoritas.find((x) => x.id === d.quitarFav);
+    if (confirm(`¿Quitar «${f.nombre}» de favoritas?`)) { S.favoritas = S.favoritas.filter((x) => x !== f); if (guardar()) pintarRegistro(); }
+  } else if (d.fav) {
     const f = S.favoritas.find((x) => x.id === d.fav);
     Object.assign(reg, structuredClone({ nombre: f.nombre, ingredientes: f.ingredientes, prep: f.prep, aceite: f.aceite }));
     pintarRegistro();
