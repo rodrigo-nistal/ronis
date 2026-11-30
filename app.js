@@ -358,7 +358,7 @@ function renderHoy() {
       <small>${serie.length ? `Tendencia ${dec(serie.at(-1)[2])} kg` : 'En ayunas, después del baño'}</small></div>
       <span class="campo-num"><input id="peso-input" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0,0" value="${pesoHoy ? dec(pesoHoy) : ''}" aria-label="Peso de hoy en kg"><em>kg</em></span>
       <button class="chip chip-peq ${pesoHoy ? 'hecho' : ''}" data-guardar-peso>${pesoHoy ? '✓' : 'Guardar'}</button></label>`;
-  $('#macros').innerHTML = [['Proteína', 'proteina', 'p'], ['Carbohidratos', 'carbos', 'c'], ['Grasas', 'grasas', 'g']]
+  $('#macros').innerHTML = [['Proteína', 'proteina', 'p'], ['Hidratos', 'carbos', 'c'], ['Grasas', 'grasas', 'g']]
     .map(([n, k, c]) => `<div class="macro ${c}"><b>${n}</b><span>${t[k]} g / ${o[k]} g</span><i><em style="--w:${Math.min(100, (t[k] / o[k]) * 100)}%"></em></i></div>`).join('');
   $('#comidas').hidden = !comidas.length;
   $('#comidas').innerHTML = comidas.map((c, i) => `<button class="fila aparece" style="--i:${i}" data-borrar-comida="${c.id}" aria-label="${esc(c.nombre)}, pulsa para borrarla">
@@ -695,10 +695,10 @@ function renderProgreso() {
   const p = S.perfil, h = historial(p, S, hoy(), diasHistorial), r = resumenSemana(h), bien = (b) => (balanceBueno(p.objetivo, b) ? 'bien' : 'mal');
   $('#semana').innerHTML = r
     ? `<div class="tarjeta resumen-semana aparece">
-        <div><b>${fmt(r.comidas)}</b><small>kcal comidas al día</small></div>
-        <div><b>${fmt(r.quemadas)}</b><small>kcal quemadas al día</small></div>
-        <div><b class="${bien(r.balance)}">${kcalSigno(r.balance)}</b><small>balance · ≈ ${kg(r.kg)}</small></div>
-      </div><p class="nota">Media de ${r.dias} día${r.dias > 1 ? 's' : ''} con comidas registradas.</p>`
+        <div><b>${fmt(r.comidas)}</b><small>kcal comidas</small></div>
+        <div><b>${fmt(r.quemadas)}</b><small>kcal quemadas</small></div>
+        <div><b class="${bien(r.balance)}">${kcalSigno(r.balance)}</b><small>balance ≈ ${kg(r.kg)}</small></div>
+      </div><p class="nota">Media por día, de ${r.dias} día${r.dias > 1 ? 's' : ''} con comidas registradas.</p>`
     : vacio('Registra lo que comes y aquí verás tu semana.');
 
   // Barras de 14 días: comidas (verde si van con tu objetivo, naranja si no) y una raya con lo quemado.
