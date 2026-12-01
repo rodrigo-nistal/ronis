@@ -6,19 +6,21 @@ test('compartir alimentos por enlace: ida y vuelta, y datos de fuera limpios', (
   const nevera = [
     { id: 'x', nombre: 'Yogur griego ñ 🥣', kcal: 97, proteina: 9, carbos: 3.6, grasas: 5, estimado: false, foto: 'data:image/jpeg;base64,AAAA' },
     { id: 'y', nombre: 'Aguacate', kcal: 160, proteina: 2, carbos: 8.5, grasas: 14.7, estimado: true },
+    { id: 'z', nombre: 'Leche', kcal: 46, proteina: 3.2, carbos: 4.7, grasas: 1.6, unidad: 'ml' },
   ];
   const codigo = codificarAlimentos(nevera);
   assert.match(codigo, /^[A-Za-z0-9_-]+$/); // apto para URL
   const vuelta = decodificarAlimentos(`Mira esto https://rodrigo-nistal.github.io/ronis/#importar=${codigo}`);
   assert.deepEqual(vuelta, [
-    { nombre: 'Yogur griego ñ 🥣', kcal: 97, proteina: 9, carbos: 3.6, grasas: 5, estimado: false },
-    { nombre: 'Aguacate', kcal: 160, proteina: 2, carbos: 8.5, grasas: 14.7, estimado: true },
+    { nombre: 'Yogur griego ñ 🥣', kcal: 97, proteina: 9, carbos: 3.6, grasas: 5, estimado: false, unidad: 'g' },
+    { nombre: 'Aguacate', kcal: 160, proteina: 2, carbos: 8.5, grasas: 14.7, estimado: true, unidad: 'g' },
+    { nombre: 'Leche', kcal: 46, proteina: 3.2, carbos: 4.7, grasas: 1.6, estimado: false, unidad: 'ml' },
   ]); // sin id ni foto
   assert.deepEqual(decodificarAlimentos(codigo), vuelta); // también solo el código
   assert.equal(decodificarAlimentos('hola'), null);
   assert.equal(decodificarAlimentos(''), null);
   const raro = codificarAlimentos([{ nombre: '  ' }, { nombre: 'X'.repeat(80), kcal: -5, proteina: 'abc', carbos: 1e9, grasas: 2 }]);
-  assert.deepEqual(decodificarAlimentos(raro), [{ nombre: 'X'.repeat(40), kcal: 0, proteina: 0, carbos: 1000, grasas: 2, estimado: false }]);
+  assert.deepEqual(decodificarAlimentos(raro), [{ nombre: 'X'.repeat(40), kcal: 0, proteina: 0, carbos: 1000, grasas: 2, estimado: false, unidad: 'g' }]);
 });
 
 test('historial diario: comidas, quemadas y peso que se mantiene hasta el siguiente pesaje', () => {

@@ -185,6 +185,7 @@ async function iniciarNube() {
   }
 }
 const alimento = (id) => S.nevera.find((a) => a.id === id);
+const ud = (a) => (a?.unidad === 'ml' ? 'ml' : 'g'); // líquidos: valores por 100 ml y cantidades en ml
 const comidasHoy = () => S.dias[hoy()] || [];
 const hechosHoy = () => S.hechos[hoy()] || [];
 const kcalEntrenoHoy = () => hechosHoy().reduce((s, h) => s + h.kcal, 0);
@@ -381,7 +382,7 @@ function renderNevera() {
     ? S.nevera.map((a, i) => `<button class="alimento aparece ${a.cantidad === 0 ? 'agotado' : ''}" style="--i:${i};--tono:${tono(a.nombre)}" data-alimento="${a.id}">
         <div class="foto">${a.foto ? `<img src="${esc(a.foto)}" alt="">` : `<span>${esc(a.nombre[0] || '?')}</span>`}</div>
         <div class="pie"><b>${esc(a.nombre)}</b><small>${a.cantidad === 0 ? 'Se acabó'
-          : a.cantidad > 0 ? `${ICON.nevera}Quedan ${fmt(Math.round(a.cantidad))} g`
+          : a.cantidad > 0 ? `${ICON.nevera}Quedan ${fmt(Math.round(a.cantidad))} ${ud(a)}`
             : a.estimado ? ICON.caja + 'Estimado' : ICON.codigo + 'Etiqueta'}</small>${ICON.chevron}</div></button>`).join('')
     : vacio('Tu nevera está vacía. Escanea una etiqueta o haz una foto a un producto para empezar.');
   $('#compra').innerHTML = S.compra.map((c) => `<div class="fila"><button class="check-compra" data-comprado="${c.id}" aria-label="Comprado: ${esc(c.nombre)}"></button>
@@ -443,7 +444,7 @@ function renderRecetas() {
         <h2>${esc(x.nombre)}</h2>
         <p class="sub">${x.kcal} kcal · ${x.proteina} g proteína · ${x.minutos} min</p>
         <div class="tarjeta lista">
-          <div class="fila"><span class="ok">${ICON.check}</span>${ICON.nevera}<div><b>En tu nevera</b><small>${esc(tengo.map((g) => `${g.nombre} ${g.gramos} g`).join(', ') || '—')}</small></div></div>
+          <div class="fila"><span class="ok">${ICON.check}</span>${ICON.nevera}<div><b>En tu nevera</b><small>${esc(tengo.map((g) => `${g.nombre} ${g.gramos} ${ud(alimento(g.id))}`).join(', ') || '—')}</small></div></div>
           ${x.faltan.length ? `<div class="fila"><span class="falta"></span>${ICON.carro}<div><b>Te falta: ${esc(x.faltan.join(', '))}</b></div>
             <button class="chip chip-peq" data-faltan="${i}">+ A la compra</button></div>` : ''}
         </div>
@@ -807,7 +808,7 @@ function pintarRegistro() {
       ${reg.ingredientes.map((g, i) => {
         const a = alimento(g.id);
         return a ? `<div class="fila">${foto(a, 'peq')}<div><b>${esc(a.nombre)}</b></div>
-          <span class="campo-num"><input class="gramos" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" data-i="${i}" value="${g.gramos}" aria-label="Gramos de ${esc(a.nombre)}"><em>g</em></span>
+          <span class="campo-num"><input class="gramos" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" data-i="${i}" value="${g.gramos}" aria-label="${ud(a) === 'ml' ? 'Mililitros' : 'Gramos'} de ${esc(a.nombre)}"><em>${ud(a)}</em></span>
           <button class="icono quitar" data-quitar="${i}" aria-label="Quitar ${esc(a.nombre)}">${ICON.cerrar}</button></div>` : '';
       }).join('')}
       <label class="fila anadir"><span class="mas-verde">${ICON.mas}</span><select id="reg-anadir" aria-label="Añadir ingrediente"><option value="">Añadir ingrediente</option>
@@ -877,14 +878,18 @@ function abrirAlimento(a) {
       ${a.foto ? `<img class="foto-grande" src="${esc(a.foto)}" alt="">` : ''}
       <input class="campo-titulo" name="nombre" maxlength="40" value="${esc(a.nombre)}" placeholder="Nombre del alimento" enterkeyhint="next" required aria-label="Nombre">
       <p class="etiqueta-tipo ${a.estimado ? 'estimado' : ''}">${a.estimado ? ICON.caja + 'Valores estimados por la IA: revísalos' : a.foto ? ICON.codigo + 'Leído de la etiqueta' : 'Introduce los valores de la etiqueta'}</p>
-      <p class="cab-seccion">Por cada 100 g</p>
+      <p class="cab-seccion">Por cada 100 <span class="u-ali">${ud(a)}</span></p>
+      <div class="seg" role="radiogroup" aria-label="Unidad">
+        <label><input type="radio" name="unidad" value="g" ${ud(a) === 'g' ? 'checked' : ''}>Sólido (g)</label>
+        <label><input type="radio" name="unidad" value="ml" ${ud(a) === 'ml' ? 'checked' : ''}>Líquido (ml)</label>
+      </div>
       <div class="tarjeta lista campos">
         ${[['kcal', 'Calorías', 'kcal', '#ff453a', ICON.llama], ['proteina', 'Proteína', 'g', '#bf5af2', ICON.pesa], ['carbos', 'Carbohidratos', 'g', '#30d158', ICON.hoja], ['grasas', 'Grasas', 'g', '#ff9f0a', ICON.gota]].map(([k, t, u, c, ic], i, arr) =>
           `<label class="fila">${ico(c, ic)}<b>${t}</b><input name="${k}" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="${i < arr.length - 1 ? 'next' : 'done'}" placeholder="0" value="${String(a[k] ?? '').replace('.', ',')}" required><em>${u}</em></label>`).join('')}
       </div>
       <p class="cab-seccion">En casa (opcional)</p>
       <div class="tarjeta lista campos"><label class="fila">${ico('#64d2ff', ICON.nevera)}<b>Cantidad</b>
-        <input name="cantidad" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="Sin contar" value="${a.cantidad ?? ''}"><em>g</em></label></div>
+        <input name="cantidad" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="Sin contar" value="${a.cantidad ?? ''}"><em class="u-ali">${ud(a)}</em></label></div>
       <p class="nota">Si la pones, se descuenta al registrar comidas y, cuando se acaba, va a la lista de la compra.</p>
       <button class="btn-blanco">${existe ? 'Guardar cambios' : 'Guardar en la nevera'}</button>
       ${existe ? '<button type="button" class="btn-peligro" data-borrar-alimento>Borrar de la nevera</button>' : ''}
@@ -910,7 +915,7 @@ async function buscarCodigo() {
   boton.disabled = true;
   boton.textContent = 'Buscando…';
   try {
-    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${codigo}.json?fields=product_name,product_name_es,brands,nutriments`, { signal: AbortSignal.timeout(15000) });
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${codigo}.json?fields=product_name,product_name_es,brands,nutriments,quantity,product_quantity_unit,nutrition_data_per`, { signal: AbortSignal.timeout(15000) });
     const j = await r.json();
     const n = j.product?.nutriments;
     listo();
@@ -920,6 +925,7 @@ async function buscarCodigo() {
     abrirAlimento({
       nombre: String(j.product.product_name_es || j.product.product_name || `Producto ${codigo}`).trim().slice(0, 40),
       kcal: r1(kcal), proteina: r1(n.proteins_100g), carbos: r1(n.carbohydrates_100g), grasas: r1(n.fat_100g), estimado: false,
+      unidad: /ml/i.test(j.product.nutrition_data_per || '') || j.product.product_quantity_unit === 'ml' || /\d\s*(ml|cl|l)\b/i.test(j.product.quantity || '') ? 'ml' : 'g',
     });
   } catch {
     listo();
@@ -981,7 +987,7 @@ function mostrarRecibidos(lista) {
     <p class="sub centro">Te han pasado ${lista.length} alimento${lista.length > 1 ? 's' : ''}. Los que ya tienes salen desmarcados.</p>
     <div class="tarjeta lista campos">${lista.map((a, i) => {
       const ya = tengo.has(a.nombre.toLowerCase());
-      return `<label class="fila switch"><div><b>${esc(a.nombre)}</b><small>${ya ? 'Ya lo tienes · ' : ''}${dec(a.kcal, 0)} kcal · P ${dec(a.proteina)} g por 100 g</small></div>
+      return `<label class="fila switch"><div><b>${esc(a.nombre)}</b><small>${ya ? 'Ya lo tienes · ' : ''}${dec(a.kcal, 0)} kcal · P ${dec(a.proteina)} g por 100 ${ud(a)}</small></div>
         <input type="checkbox" role="switch" value="${i}" ${ya ? '' : 'checked'} aria-label="Añadir ${esc(a.nombre)}"></label>`;
     }).join('')}</div>
     <button class="btn-blanco" data-anadir-recibidos>Añadir a mi nevera</button>`;
@@ -1005,7 +1011,7 @@ async function escanear(file) {
     const [grande, mini] = await Promise.all([reducir(file, 1280, 0.85), reducir(file, 360, 0.72)]);
     const r = await analizarFoto(grande.split(',')[1], modo);
     cargando(false);
-    abrirAlimento({ nombre: String(r.nombre).slice(0, 40), kcal: r1(r.kcal), proteina: r1(r.proteina), carbos: r1(r.carbos), grasas: r1(r.grasas), estimado: !!r.estimado, foto: mini });
+    abrirAlimento({ nombre: String(r.nombre).slice(0, 40), kcal: r1(r.kcal), proteina: r1(r.proteina), carbos: r1(r.carbos), grasas: r1(r.grasas), estimado: !!r.estimado, unidad: r.unidad === 'ml' ? 'ml' : 'g', foto: mini });
   } catch (e) {
     cargando(false);
     toast(mensajeError(e));
@@ -1169,10 +1175,14 @@ $('#dlg-registro').addEventListener('change', (e) => {
   $$('.gramos').at(-1)?.select();
 });
 
+$('#dlg-alimento').addEventListener('change', (e) => {
+  if (e.target.name === 'unidad') $$('#dlg-alimento .u-ali').forEach((x) => { x.textContent = e.target.value; });
+});
 $('#dlg-alimento').addEventListener('submit', (e) => {
   e.preventDefault();
   const f = e.target, datos = { nombre: f.nombre.value.trim() };
   for (const k of ['kcal', 'proteina', 'carbos', 'grasas']) datos[k] = r1(f[k].value);
+  datos.unidad = f.unidad.value;
   datos.cantidad = f.cantidad.value.trim() ? Math.round(num(f.cantidad.value)) : null; // vacío = no se lleva la cuenta
   if (!S.nevera.includes(editando)) S.nevera.unshift(Object.assign(editando, { id: uid() }));
   Object.assign(editando, datos);

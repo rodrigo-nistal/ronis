@@ -182,7 +182,7 @@ export const balanceBueno = (objetivo, b) => (objetivo === 'deficit' ? b <= 0 : 
 // ---------- Compartir alimentos por enlace ----------
 // Nombre y valores por 100 g (sin fotos) en JSON compacto codificado en base64 apto para URL.
 export function codificarAlimentos(lista) {
-  const json = JSON.stringify(lista.map((a) => [a.nombre, a.kcal, a.proteina, a.carbos, a.grasas, a.estimado ? 1 : 0]));
+  const json = JSON.stringify(lista.map((a) => [a.nombre, a.kcal, a.proteina, a.carbos, a.grasas, a.estimado ? 1 : 0, a.unidad === 'ml' ? 1 : 0]));
   return btoa(String.fromCharCode(...new TextEncoder().encode(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
@@ -195,8 +195,8 @@ export function decodificarAlimentos(texto) {
     if (!Array.isArray(lista)) return null;
     const n = (v) => Math.max(0, Math.min(1000, Math.round((Number(v) || 0) * 10) / 10));
     const ok = lista.slice(0, 300).filter((x) => Array.isArray(x) && typeof x[0] === 'string' && x[0].trim());
-    return ok.length ? ok.map(([nombre, kcal, proteina, carbos, grasas, estimado]) =>
-      ({ nombre: nombre.trim().slice(0, 40), kcal: n(kcal), proteina: n(proteina), carbos: n(carbos), grasas: n(grasas), estimado: Boolean(estimado) })) : null;
+    return ok.length ? ok.map(([nombre, kcal, proteina, carbos, grasas, estimado, ml]) =>
+      ({ nombre: nombre.trim().slice(0, 40), kcal: n(kcal), proteina: n(proteina), carbos: n(carbos), grasas: n(grasas), estimado: Boolean(estimado), unidad: ml ? 'ml' : 'g' })) : null;
   } catch {
     return null;
   }

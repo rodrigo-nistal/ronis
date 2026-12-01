@@ -17,7 +17,7 @@ Sin build ni dependencias: HTML + CSS + JS (módulos ES) servidos tal cual.
 
 ## Datos
 Todo en `localStorage['ronis']` (por dispositivo; sin backend). La API key va aparte en `localStorage['ronis-key']`.
-`S = { perfil, nevera[], dias{fecha:[comidas]}, favoritas[], recetas[], entrenos[], hechos{fecha:[entrenos]}, pesos{fecha:kg}, medidas{fecha:{cuello,cintura,cadera,grasa,peso}} }`. Fechas `YYYY-MM-DD` locales. Los valores de alimentos son **por 100 g**.
+`S = { perfil, nevera[], dias{fecha:[comidas]}, favoritas[], recetas[], entrenos[], hechos{fecha:[entrenos]}, pesos{fecha:kg}, medidas{fecha:{cuello,cintura,cadera,grasa,peso}} }`. Fechas `YYYY-MM-DD` locales. Los valores de alimentos son **por 100 g**, o por 100 ml si `unidad: 'ml'` (líquidos; se detecta con la IA y Open Food Facts).
 
 ## Modelo de cálculo (calc.js)
 - Reposo: Katch-McArdle si hay `perfil.grasa`, si no Mifflin-St Jeor (o el valor que ponga el usuario).

@@ -13,7 +13,7 @@ const str = { type: 'string' };
 const num = { type: 'number' };
 const obj = (properties) => ({ type: 'object', additionalProperties: false, required: Object.keys(properties), properties });
 
-const ALIMENTO = obj({ nombre: str, kcal: num, proteina: num, carbos: num, grasas: num, estimado: { type: 'boolean' } });
+const ALIMENTO = obj({ nombre: str, kcal: num, proteina: num, carbos: num, grasas: num, estimado: { type: 'boolean' }, unidad: { type: 'string', enum: ['g', 'ml'] } });
 const COMPRA = obj({ alimentos: { type: 'array', items: obj({ nombre: str, emoji: str, motivo: str }) } });
 const RECETAS = obj({
   recetas: {
@@ -92,7 +92,8 @@ export function analizarFoto(base64, modo) {
 Si la foto muestra una tabla de información nutricional legible, copia los valores por 100 g (si solo vienen por ración, conviértelos a 100 g) y pon estimado=false.
 Si es un producto o alimento sin tabla legible, identifícalo y estima sus valores típicos por 100 g en crudo, con estimado=true.
 nombre: nombre corto y claro en español (por ejemplo "Pechuga de pollo", "Yogur griego natural").
-kcal en kcal; proteina, carbos y grasas en gramos.` },
+kcal en kcal; proteina, carbos y grasas en gramos.
+unidad: "ml" si es un líquido o la etiqueta da los valores por 100 ml (leche, bebidas, aceites, salsas líquidas…); entonces los valores son por 100 ml. Si no, "g".` },
   ], ALIMENTO);
 }
 
@@ -101,7 +102,7 @@ kcal en kcal; proteina, carbos y grasas en gramos.` },
 // sabor: 'dulce', 'salado' o '' (da igual).
 export function sugerirRecetas(nevera, r, manual = false, obligatorios = [], sabor = '') {
   const tipo = { dulce: 'DULCES (desayunos, tortitas, porridge, yogur o requesón con fruta, bizcochos o postres fit…)', salado: 'SALADAS (platos principales, cenas, bowls, tostadas saladas…)' }[sabor];
-  const lista = nevera.map((a) => `- id=${a.id} | ${a.nombre} | por 100 g: ${a.kcal} kcal, P ${a.proteina} g, C ${a.carbos} g, G ${a.grasas} g`).join('\n');
+  const lista = nevera.map((a) => `- id=${a.id} | ${a.nombre} | por 100 ${a.unidad === 'ml' ? 'ml' : 'g'}: ${a.kcal} kcal, P ${a.proteina} g, C ${a.carbos} g, G ${a.grasas} g`).join('\n');
   const pide = [r.kcal && `${r.kcal} kcal`, r.proteina && `${r.proteina} g de proteína`, r.carbos && `${r.carbos} g de carbohidratos`, r.grasas && `${r.grasas} g de grasa`]
     .filter(Boolean).join(', ');
   const margen = manual
