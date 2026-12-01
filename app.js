@@ -811,8 +811,8 @@ function pintarRegistro() {
           <span class="campo-num"><input class="gramos" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="done" data-i="${i}" value="${g.gramos}" aria-label="${ud(a) === 'ml' ? 'Mililitros' : 'Gramos'} de ${esc(a.nombre)}"><em>${ud(a)}</em></span>
           <button class="icono quitar" data-quitar="${i}" aria-label="Quitar ${esc(a.nombre)}">${ICON.cerrar}</button></div>` : '';
       }).join('')}
-      <label class="fila anadir"><span class="mas-verde">${ICON.mas}</span><select id="reg-anadir" aria-label="Añadir ingrediente"><option value="">Añadir ingrediente</option>
-        ${S.nevera.map((a) => `<option value="${a.id}">${esc(a.nombre)}</option>`).join('')}</select></label>
+      <label class="fila anadir"><span class="mas-verde">${ICON.mas}</span><input id="reg-buscar" type="search" autocomplete="off" enterkeyhint="search" placeholder="Añadir ingrediente: escribe para buscar" aria-label="Buscar alimento de la nevera"></label>
+      <div id="reg-resultados"></div>
     </div>
     <p class="cab-seccion">Preparación</p>
     <div class="chips">${Object.entries(PREP_TXT).map(([k, [t, ic]]) => `<button class="chip" data-prep="${k}" aria-pressed="${reg.prep === k}">${ICON[ic]}${t}</button>`).join('')}</div>
@@ -1102,6 +1102,7 @@ document.addEventListener('click', (e) => {
       S.nevera = S.nevera.filter((a) => a !== editando); guardar(); $('#dlg-alimento').close(); renderNevera();
     }
   } else if (d.quitar) { reg.ingredientes.splice(+d.quitar, 1); pintarRegistro(); }
+  else if (d.anadirIng) anadirIngrediente(d.anadirIng);
   else if (d.prep) { reg.prep = d.prep; reg.aceite = PREPARACION[d.prep]; pintarRegistro(); }
   else if (d.quitarFav) {
     const f = S.favoritas.find((x) => x.id === d.quitarFav);
@@ -1164,15 +1165,30 @@ $('#dlg-registro').addEventListener('input', (e) => {
   const t = e.target;
   if (t.matches('.gramos')) reg.ingredientes[+t.dataset.i].gramos = t.value;
   else if (t.id === 'reg-aceite') reg.aceite = t.value;
+  else if (t.id === 'reg-buscar') return pintarBusqueda(t.value);
   else if (t.id === 'reg-nombre') return (reg.nombre = t.value);
   else if (t.id === 'reg-fav') return (reg.fav = t.checked);
   totalesRegistro();
 });
-$('#dlg-registro').addEventListener('change', (e) => {
-  if (e.target.id !== 'reg-anadir' || !e.target.value) return;
-  reg.ingredientes.push({ id: e.target.value, gramos: 100 });
+// Buscador de ingredientes: sin tildes ni mayúsculas; con el campo vacío y enfocado enseña toda la nevera.
+const sinTildes = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function pintarBusqueda(texto) {
+  const q = sinTildes(texto.trim()), lista = S.nevera.filter((a) => sinTildes(a.nombre).includes(q)).slice(0, 8);
+  $('#reg-resultados').innerHTML = lista.length
+    ? lista.map((a) => `<button type="button" class="fila resultado" data-anadir-ing="${a.id}">${foto(a, 'peq')}<div><b>${esc(a.nombre)}</b><small>${dec(a.kcal, 0)} kcal · P ${dec(a.proteina)} g por 100 ${ud(a)}</small></div></button>`).join('')
+    : `<p class="fila sin-resultados">No hay «${esc(texto.trim())}» en tu nevera</p>`;
+}
+function anadirIngrediente(id) {
+  reg.ingredientes.push({ id, gramos: 100 });
   pintarRegistro();
   $$('.gramos').at(-1)?.select();
+}
+$('#dlg-registro').addEventListener('focusin', (e) => { if (e.target.id === 'reg-buscar') pintarBusqueda(e.target.value); });
+$('#dlg-registro').addEventListener('keydown', (e) => {
+  if (e.target.id !== 'reg-buscar' || e.key !== 'Enter') return;
+  e.preventDefault();
+  const primero = $('#reg-resultados [data-anadir-ing]'); // Intro añade el primero de la lista
+  if (primero) anadirIngrediente(primero.dataset.anadirIng);
 });
 
 $('#dlg-alimento').addEventListener('change', (e) => {
