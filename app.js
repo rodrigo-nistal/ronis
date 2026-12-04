@@ -259,6 +259,21 @@ async function reducir(file, max, calidad) {
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', calidad);
 }
+// Fotos de alimentos pequeñas (~40 % menos que antes) para que quepan más en localStorage.
+const FOTO_ALIMENTO = [280, 0.6];
+// Recomprime una vez las fotos guardadas con el tamaño antiguo, para liberar espacio.
+async function encogerFotos() {
+  let cambio = false;
+  for (const a of S.nevera) {
+    if (!a.foto?.startsWith('data:image/jpeg') || a.foto.length < 21000) continue;
+    try {
+      const f = await reducir(await (await fetch(a.foto)).blob(), ...FOTO_ALIMENTO);
+      if (f.length < a.foto.length) { a.foto = f; cambio = true; }
+    } catch { /* si falla, se queda la foto como estaba */ }
+  }
+  // Sin cambiar la fecha de guardado: así no pisa datos más nuevos de la nube.
+  if (cambio) try { localStorage.setItem('ronis', JSON.stringify(S)); } catch { /* sin espacio: sigue como estaba */ }
+}
 
 // ---------- Vistas ----------
 // ---------- Foto y nombre de la cuenta ----------
@@ -1008,7 +1023,7 @@ let modo = 'auto';
 async function escanear(file) {
   try {
     cargando(true, FRASES[modo === 'producto' ? 'producto' : 'etiqueta']);
-    const [grande, mini] = await Promise.all([reducir(file, 1280, 0.85), reducir(file, 360, 0.72)]);
+    const [grande, mini] = await Promise.all([reducir(file, 1280, 0.85), reducir(file, ...FOTO_ALIMENTO)]);
     const r = await analizarFoto(grande.split(',')[1], modo);
     cargando(false);
     abrirAlimento({ nombre: String(r.nombre).slice(0, 40), kcal: r1(r.kcal), proteina: r1(r.proteina), carbos: r1(r.carbos), grasas: r1(r.grasas), estimado: !!r.estimado, unidad: r.unidad === 'ml' ? 'ml' : 'g', foto: mini });
@@ -1337,6 +1352,7 @@ addEventListener('pointermove', (e) => {
 for (const el of $$('[data-icon]')) el.insertAdjacentHTML('afterbegin', ICON[el.dataset.icon]);
 for (const el of $$('[data-mascota]')) el.insertAdjacentHTML('afterbegin', mascota(el.dataset.mascota === 'cabeza'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+encogerFotos();
 // ---------- Actualización automática ----------
 // version.txt cambia en cada publicación. Al volver a la app (iOS no la recarga al retomarla), si hay otra versión se recarga sola.
 const leerVersion = () => fetch('version.txt', { cache: 'no-store' }).then((r) => (r.ok ? r.text() : null)).then((t) => t?.trim() || null).catch(() => null);
